@@ -66,6 +66,15 @@
         </section>
 
         <section class="panel">
+            <div class="panel-head">
+                <div class="panel-head-left">
+                    <span id="quotaPill" class="quota-pill" hidden></span>
+                </div>
+                <div class="panel-head-actions">
+                    <button id="apiKeysShortcut" class="btn tiny desktop-only" type="button">API keys</button>
+                    <button id="newLinkBtn" class="btn btn-primary tiny" type="button">+ New link</button>
+                </div>
+            </div>
             <div class="controls">
                 <input id="searchInput" class="search" placeholder="Search by URL or short code" aria-label="Search links">
                 <div class="toolbar-row">
@@ -106,8 +115,15 @@
             </div>
 
             <div class="spark">
-                <div class="spark-top"><span>Clicks Trend (Last 30 Days)</span><span id="sparkSummary">No data</span></div>
-                <svg id="sparkline" viewBox="0 0 360 84" preserveAspectRatio="none" aria-hidden="true"></svg>
+                <div class="spark-top">
+                    <span>Clicks Trend (Last 30 Days)</span>
+                    <span id="sparkSummary" class="spark-summary">No data</span>
+                </div>
+                <div id="sparkWrap" class="spark-wrap" tabindex="0" role="img" aria-label="30-day click trend chart. Use left and right arrow keys to inspect daily values.">
+                    <svg id="sparkline" class="spark-svg" viewBox="0 0 360 96" preserveAspectRatio="none" aria-hidden="true"></svg>
+                    <div id="sparkTooltip" class="spark-tooltip" hidden></div>
+                </div>
+                <div id="sparkAxis" class="spark-axis" aria-hidden="true"></div>
             </div>
 
             <div class="traffic">
@@ -182,13 +198,135 @@
 
     <div id="editModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="editTitle">
         <div class="modal-box">
-            <div class="modal-title" id="editTitle">Edit destination</div>
+            <div class="modal-title" id="editTitle">Edit link</div>
             <p class="modal-text" id="editShort"></p>
             <label class="field-label" for="editUrl">Destination URL</label>
             <input id="editUrl" class="input" type="url" inputmode="url" autocomplete="url" spellcheck="false">
+            <div class="modal-field">
+                <label class="field-label" for="editExpiry">Expiration</label>
+                <select id="editExpiry" class="input">
+                    <option value="__keep__">Keep current</option>
+                    <option value="never">Never expires</option>
+                    <option value="1d">24 hours from now</option>
+                    <option value="7d">7 days from now</option>
+                    <option value="30d">30 days from now</option>
+                </select>
+                <p class="modal-hint" id="editExpiryHint"></p>
+            </div>
+            <label class="modal-check" id="editPausedLabel" for="editPaused">
+                <input id="editPaused" type="checkbox">
+                <span>Pause link (returns 410 until resumed)</span>
+            </label>
+            <p class="modal-hint" id="editPausedHint" hidden></p>
+            <p class="modal-error" id="editError" role="alert" hidden></p>
             <div class="modal-actions" style="margin-top: var(--s4);">
                 <button id="editCancel" class="btn tiny" type="button">Cancel</button>
                 <button id="editSave" class="btn tiny btn-primary" type="button">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="newLinkModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="newLinkTitle">
+        <div class="modal-box">
+            <div class="modal-title" id="newLinkTitle">Create a short link</div>
+            <p class="modal-text">Shorten a URL without leaving your dashboard.</p>
+            <form id="newLinkForm">
+                <div class="modal-field" style="margin-top: 0;">
+                    <label class="field-label" for="newLinkUrl">Long URL</label>
+                    <input id="newLinkUrl" class="input" type="url" inputmode="url" autocomplete="url" placeholder="https://example.com/very/long/path" required>
+                </div>
+                <div class="modal-field">
+                    <label class="field-label" for="newLinkAlias">Custom alias (optional)</label>
+                    <input id="newLinkAlias" class="input" type="text" autocomplete="off" spellcheck="false" placeholder="my-campaign">
+                </div>
+                <div class="modal-field">
+                    <label class="field-label" for="newLinkExpiry">Expires (optional)</label>
+                    <select id="newLinkExpiry" class="input">
+                        <option value="">Never</option>
+                        <option value="1d">24 hours</option>
+                        <option value="7d">7 days</option>
+                        <option value="30d">30 days</option>
+                    </select>
+                </div>
+                <p class="modal-error" id="newLinkError" role="alert" hidden></p>
+                <div id="newLinkResult" class="new-link-result" hidden>
+                    <div class="new-link-result-head">Short URL created</div>
+                    <a id="newLinkShort" href="#" target="_blank" rel="noopener noreferrer"></a>
+                    <div class="modal-actions">
+                        <button id="newLinkCopy" class="btn tiny" type="button">Copy</button>
+                        <button id="newLinkOpen" class="btn tiny" type="button">Open</button>
+                    </div>
+                </div>
+                <div class="modal-actions" style="margin-top: var(--s4);">
+                    <button id="newLinkCancel" class="btn tiny" type="button">Close</button>
+                    <button id="newLinkSubmit" class="btn tiny btn-primary" type="submit">Create link</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="statsModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="statsTitle">
+        <div class="modal-box stats-box">
+            <button id="statsCloseIcon" class="qr-close" type="button" aria-label="Close link analytics">&times;</button>
+            <div class="stats-modal-head">
+                <div class="modal-title" id="statsTitle">Link analytics</div>
+                <p class="stats-modal-sub" id="statsSub"></p>
+            </div>
+            <div id="statsLoading" class="stats-modal-loading" hidden>Loading analytics…</div>
+            <p class="modal-error" id="statsError" role="alert" hidden></p>
+            <div id="statsContent" hidden>
+                <div class="stats-modal-kpis">
+                    <div class="stat"><div class="k">Total Clicks</div><div id="statsTotalClicks" class="v">0</div></div>
+                    <div class="stat"><div class="k">Unique Visitors</div><div id="statsUnique" class="v">0</div></div>
+                    <div class="stat"><div class="k">Last 30 Days</div><div id="statsLast30" class="v">0</div></div>
+                </div>
+                <div class="spark">
+                    <div class="spark-top">
+                        <span>Clicks Trend (Last 30 Days)</span>
+                        <span id="statsSparkSummary" class="spark-summary">No data</span>
+                    </div>
+                    <div id="statsSparkWrap" class="spark-wrap" tabindex="0" role="img" aria-label="Per-link 30-day click trend chart. Use left and right arrow keys to inspect daily values.">
+                        <svg id="statsSparkline" class="spark-svg" viewBox="0 0 360 96" preserveAspectRatio="none" aria-hidden="true"></svg>
+                        <div id="statsSparkTooltip" class="spark-tooltip" hidden></div>
+                    </div>
+                    <div id="statsSparkAxis" class="spark-axis" aria-hidden="true"></div>
+                </div>
+                <div class="traffic">
+                    <div class="traffic-top"><span>Traffic breakdown</span><span id="statsTrafficSub" class="traffic-sub">Last 90 days</span></div>
+                    <div class="traffic-grid">
+                        <div>
+                            <div class="traffic-label">Top referrers</div>
+                            <div id="statsReferrers" class="traffic-list"></div>
+                        </div>
+                        <div>
+                            <div class="traffic-label">Devices</div>
+                            <div id="statsDevices" class="traffic-list"></div>
+                        </div>
+                        <div>
+                            <div class="traffic-label">Countries</div>
+                            <div id="statsCountries" class="traffic-list"></div>
+                        </div>
+                        <div>
+                            <div class="traffic-label">Browsers</div>
+                            <div id="statsBrowsers" class="traffic-list"></div>
+                        </div>
+                        <div>
+                            <div class="traffic-label">Operating systems</div>
+                            <div id="statsOses" class="traffic-list"></div>
+                        </div>
+                        <div>
+                            <div class="traffic-label">UTM sources</div>
+                            <div id="statsUtmSources" class="traffic-list"></div>
+                            <div class="traffic-label traffic-label-sub">Campaigns</div>
+                            <div id="statsUtmCampaigns" class="traffic-list"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-actions" style="margin-top: var(--s4);">
+                <button id="statsCopyBtn" class="btn tiny" type="button">Copy link</button>
+                <button id="statsQrBtn" class="btn tiny" type="button">QR</button>
+                <button id="statsClose" class="btn tiny btn-primary" type="button">Close</button>
             </div>
         </div>
     </div>
@@ -289,7 +427,9 @@
     <script type="module">
         const auth = window.LinklyFirebase.auth;
         const DEMO_MODE = new URLSearchParams(window.location.search).get("demo") === "1";
-        const demoData = DEMO_MODE ? (await import("/demo-data.js")).DEMO : null;
+        const demoMod = DEMO_MODE ? await import("/demo-data.js") : null;
+        const demoData = demoMod ? demoMod.DEMO : null;
+        const getDemoLinkStats = demoMod ? demoMod.getDemoLinkStats : null;
 
         const L = window.Linkly;
         const themeToggle = document.getElementById("themeToggle");
@@ -303,8 +443,14 @@
         const totalClicks = document.getElementById("totalClicks");
         const uniqueVisitors = document.getElementById("uniqueVisitors");
         const topClicks = document.getElementById("topClicks");
+        const quotaPill = document.getElementById("quotaPill");
+        const apiKeysShortcut = document.getElementById("apiKeysShortcut");
+        const newLinkBtn = document.getElementById("newLinkBtn");
+        const sparkWrap = document.getElementById("sparkWrap");
         const sparkline = document.getElementById("sparkline");
         const sparkSummary = document.getElementById("sparkSummary");
+        const sparkTooltip = document.getElementById("sparkTooltip");
+        const sparkAxis = document.getElementById("sparkAxis");
         const trafficSub = document.getElementById("trafficSub");
         const demoBanner = document.getElementById("demoBanner");
         const qrModal = document.getElementById("qrModal");
@@ -318,14 +464,53 @@
         const editModal = document.getElementById("editModal");
         const editShort = document.getElementById("editShort");
         const editUrl = document.getElementById("editUrl");
+        const editExpiry = document.getElementById("editExpiry");
+        const editExpiryHint = document.getElementById("editExpiryHint");
+        const editPaused = document.getElementById("editPaused");
+        const editPausedLabel = document.getElementById("editPausedLabel");
+        const editPausedHint = document.getElementById("editPausedHint");
+        const editError = document.getElementById("editError");
         const editCancel = document.getElementById("editCancel");
         const editSave = document.getElementById("editSave");
+        const newLinkModal = document.getElementById("newLinkModal");
+        const newLinkForm = document.getElementById("newLinkForm");
+        const newLinkUrl = document.getElementById("newLinkUrl");
+        const newLinkAlias = document.getElementById("newLinkAlias");
+        const newLinkExpiry = document.getElementById("newLinkExpiry");
+        const newLinkError = document.getElementById("newLinkError");
+        const newLinkResult = document.getElementById("newLinkResult");
+        const newLinkShort = document.getElementById("newLinkShort");
+        const newLinkCopy = document.getElementById("newLinkCopy");
+        const newLinkOpen = document.getElementById("newLinkOpen");
+        const newLinkCancel = document.getElementById("newLinkCancel");
+        const newLinkSubmit = document.getElementById("newLinkSubmit");
+        const statsModal = document.getElementById("statsModal");
+        const statsTitle = document.getElementById("statsTitle");
+        const statsSub = document.getElementById("statsSub");
+        const statsLoading = document.getElementById("statsLoading");
+        const statsError = document.getElementById("statsError");
+        const statsContent = document.getElementById("statsContent");
+        const statsTotalClicks = document.getElementById("statsTotalClicks");
+        const statsUnique = document.getElementById("statsUnique");
+        const statsLast30 = document.getElementById("statsLast30");
+        const statsSparkWrap = document.getElementById("statsSparkWrap");
+        const statsSparkline = document.getElementById("statsSparkline");
+        const statsSparkSummary = document.getElementById("statsSparkSummary");
+        const statsSparkTooltip = document.getElementById("statsSparkTooltip");
+        const statsSparkAxis = document.getElementById("statsSparkAxis");
+        const statsTrafficSub = document.getElementById("statsTrafficSub");
+        const statsCopyBtn = document.getElementById("statsCopyBtn");
+        const statsQrBtn = document.getElementById("statsQrBtn");
+        const statsClose = document.getElementById("statsClose");
+        const statsCloseIcon = document.getElementById("statsCloseIcon");
         const accountModal = document.getElementById("accountModal");
         const accountConfirmInput = document.getElementById("accountConfirmInput");
         const accountError = document.getElementById("accountError");
         const accountCancel = document.getElementById("accountCancel");
         const accountDelete = document.getElementById("accountDelete");
         let pendingEditCode = null;
+        let pendingEditLink = null;
+        let activeStatsShortUrl = "";
         const prevPage = document.getElementById("prevPage");
         const nextPage = document.getElementById("nextPage");
         const pageInfo = document.getElementById("pageInfo");
@@ -393,12 +578,35 @@
         function isExpired(l) {
             return !!l.expiresAt && new Date(l.expiresAt).getTime() <= Date.now();
         }
+        function isModerationLocked(l) {
+            return !!l.disabled && !!l.disabledBy && l.disabledBy !== "owner";
+        }
         function expiryNote(l) {
-            if (l.disabled) return ' <span class="exp-badge" title="Disabled by moderation">disabled</span>';
+            if (l.disabled) {
+                if (isModerationLocked(l)) {
+                    return ' <span class="exp-badge" title="Disabled by moderation">disabled</span>';
+                }
+                return ' <span class="exp-badge exp-paused" title="Paused by you">paused</span>';
+            }
             if (!l.expiresAt) return "";
             const when = formatDate(l.expiresAt);
             if (isExpired(l)) return ` <span class="exp-badge" title="Expired ${when}">expired</span>`;
             return ` <span class="exp-note" title="Expires ${when}">&middot; expires ${when}</span>`;
+        }
+        function renderQuota(quota) {
+            if (!quota || !quota.limit || quota.limit <= 0) {
+                quotaPill.hidden = true;
+                return;
+            }
+            const used = Math.max(0, Number(quota.used) || 0);
+            const limit = Number(quota.limit);
+            const pct = used / limit;
+            quotaPill.textContent = used >= limit
+                ? `${used} / ${limit} links today · limit reached`
+                : `${used} / ${limit} links today`;
+            quotaPill.classList.toggle("full", used >= limit);
+            quotaPill.classList.toggle("warn", used < limit && pct >= 0.8);
+            quotaPill.hidden = false;
         }
         function relDate(date) {
             const d = new Date(date);
@@ -420,23 +628,147 @@
         // 30-day daily-click series, zero-filled server-side ({ d: 'YYYY-MM-DD', c: n }).
         let accountClicksByDay = [];
 
-        function renderSpark() {
-            const values = accountClicksByDay.map((x) => Number(x.c) || 0);
+        function formatDayLabel(isoDay) {
+            if (!isoDay) return "";
+            const parts = String(isoDay).split("-");
+            if (parts.length !== 3) return isoDay;
+            const d = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])));
+            if (Number.isNaN(d.getTime())) return isoDay;
+            return d.toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
+        }
+
+        const sparkState = new WeakMap();
+
+        function renderSparkline(wrapEl, svgEl, summaryEl, axisEl, tooltipEl, series) {
+            const items = Array.isArray(series) ? series : [];
+            const values = items.map((x) => Number(x.c) || 0);
             if (!values.length) {
-                sparkline.innerHTML = "";
-                sparkSummary.textContent = "No data";
+                svgEl.innerHTML = "";
+                summaryEl.textContent = "No data";
+                if (axisEl) axisEl.innerHTML = "";
+                if (tooltipEl) tooltipEl.hidden = true;
+                sparkState.delete(wrapEl);
                 return;
             }
-            const w = 360, h = 84, p = 10;
+            const w = 360, h = 96, p = 10;
             const max = Math.max(...values, 0);
+            const total = values.reduce((a, b) => a + b, 0);
             const step = values.length > 1 ? (w - p * 2) / (values.length - 1) : 0;
-            const points = values.map((v, i) => `${p + i * step},${h - p - (max ? (v / max) * (h - p * 2) : 0)}`).join(" ");
+            const coords = values.map((v, i) => ({
+                x: p + i * step,
+                y: h - p - (max ? (v / max) * (h - p * 2) : 0),
+                v,
+                d: items[i].d
+            }));
+            const points = coords.map((pt) => `${pt.x},${pt.y}`).join(" ");
             const area = `${p},${h - p} ${points} ${w - p},${h - p}`;
-            sparkline.innerHTML = `
+            const midY = (h / 2).toFixed(1);
+            svgEl.innerHTML = `
+                <line x1="${p}" y1="${midY}" x2="${w - p}" y2="${midY}" style="stroke: var(--line)" stroke-width="1" stroke-dasharray="3 3"></line>
                 <polyline points="${area}" style="fill: var(--spark)" stroke="none"></polyline>
-                <polyline points="${points}" fill="none" style="stroke: var(--brand-2)" stroke-width="3" stroke-linecap="round"></polyline>
+                <polyline points="${points}" fill="none" style="stroke: var(--brand-2)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></polyline>
+                <line class="spark-cursor" x1="0" y1="${p}" x2="0" y2="${h - p}" style="stroke: var(--brand); opacity: 0" stroke-width="1" stroke-dasharray="2 2"></line>
+                <circle class="spark-dot" cx="0" cy="0" r="4" style="fill: var(--brand); stroke: var(--card); opacity: 0" stroke-width="2"></circle>
             `;
-            sparkSummary.textContent = max > 0 ? `Max ${max}/day` : "No clicks in 30 days";
+            let deltaHtml = "";
+            if (values.length >= 14) {
+                const recent7 = values.slice(-7).reduce((a, b) => a + b, 0);
+                const prev7 = values.slice(-14, -7).reduce((a, b) => a + b, 0);
+                if (prev7 > 0) {
+                    const pct = Math.round(((recent7 - prev7) / prev7) * 100);
+                    const cls = pct >= 0 ? "up" : "down";
+                    const sign = pct > 0 ? "+" : "";
+                    deltaHtml = `<span class="spark-delta ${cls}">${sign}${pct}% vs prev 7d</span>`;
+                }
+            }
+            summaryEl.innerHTML = max > 0
+                ? `${total.toLocaleString()} total · Max ${max.toLocaleString()}/day${deltaHtml}`
+                : "No clicks in 30 days";
+            if (axisEl) {
+                const first = formatDayLabel(items[0].d);
+                const mid = formatDayLabel(items[Math.floor((items.length - 1) / 2)].d);
+                const last = formatDayLabel(items[items.length - 1].d);
+                axisEl.innerHTML = `<span>${L.escapeHtml(first)}</span><span>${L.escapeHtml(mid)}</span><span>${L.escapeHtml(last)}</span>`;
+            }
+            sparkState.set(wrapEl, { coords, w, svgEl, tooltipEl, activeIndex: -1 });
+            if (tooltipEl) tooltipEl.hidden = true;
+        }
+
+        function updateSparkHover(wrapEl, index) {
+            const st = sparkState.get(wrapEl);
+            if (!st || !st.coords.length) return;
+            const clamped = Math.max(0, Math.min(st.coords.length - 1, index));
+            st.activeIndex = clamped;
+            const pt = st.coords[clamped];
+            const cursor = st.svgEl.querySelector(".spark-cursor");
+            const dot = st.svgEl.querySelector(".spark-dot");
+            if (cursor) {
+                cursor.setAttribute("x1", pt.x);
+                cursor.setAttribute("x2", pt.x);
+                cursor.style.opacity = "0.75";
+            }
+            if (dot) {
+                dot.setAttribute("cx", pt.x);
+                dot.setAttribute("cy", pt.y);
+                dot.style.opacity = "1";
+            }
+            if (st.tooltipEl) {
+                const unit = pt.v === 1 ? "click" : "clicks";
+                st.tooltipEl.textContent = `${formatDayLabel(pt.d)} · ${pt.v.toLocaleString()} ${unit}`;
+                const pct = (pt.x / st.w) * 100;
+                st.tooltipEl.style.left = `${Math.max(14, Math.min(86, pct))}%`;
+                st.tooltipEl.hidden = false;
+            }
+        }
+
+        function clearSparkHover(wrapEl) {
+            const st = sparkState.get(wrapEl);
+            if (!st) return;
+            st.activeIndex = -1;
+            const cursor = st.svgEl.querySelector(".spark-cursor");
+            const dot = st.svgEl.querySelector(".spark-dot");
+            if (cursor) cursor.style.opacity = "0";
+            if (dot) dot.style.opacity = "0";
+            if (st.tooltipEl) st.tooltipEl.hidden = true;
+        }
+
+        function wireSparkline(wrapEl) {
+            if (!wrapEl) return;
+            const onMove = (e) => {
+                const st = sparkState.get(wrapEl);
+                if (!st || !st.coords.length) return;
+                const rect = st.svgEl.getBoundingClientRect();
+                if (!rect.width) return;
+                const rawX = ((e.clientX - rect.left) / rect.width) * st.w;
+                const inner = st.w - 20;
+                const relX = Math.max(0, Math.min(1, (rawX - 10) / inner));
+                const idx = Math.round(relX * (st.coords.length - 1));
+                updateSparkHover(wrapEl, idx);
+            };
+            wrapEl.addEventListener("pointermove", onMove);
+            wrapEl.addEventListener("pointerdown", onMove);
+            wrapEl.addEventListener("pointerleave", () => clearSparkHover(wrapEl));
+            wrapEl.addEventListener("blur", () => clearSparkHover(wrapEl));
+            wrapEl.addEventListener("keydown", (e) => {
+                const st = sparkState.get(wrapEl);
+                if (!st || !st.coords.length) return;
+                if (e.key === "ArrowLeft") {
+                    e.preventDefault();
+                    updateSparkHover(wrapEl, st.activeIndex < 0 ? st.coords.length - 1 : st.activeIndex - 1);
+                } else if (e.key === "ArrowRight") {
+                    e.preventDefault();
+                    updateSparkHover(wrapEl, st.activeIndex < 0 ? 0 : st.activeIndex + 1);
+                } else if (e.key === "Escape") {
+                    clearSparkHover(wrapEl);
+                }
+            });
+        }
+
+        wireSparkline(sparkWrap);
+        wireSparkline(statsSparkWrap);
+
+        function renderSpark() {
+            renderSparkline(sparkWrap, sparkline, sparkSummary, sparkAxis, sparkTooltip, accountClicksByDay);
         }
 
         function renderStats() {
@@ -447,19 +779,11 @@
             renderSpark();
         }
 
-        function renderTraffic(traffic) {
+        function renderTrafficInto(mapping, subEl, traffic) {
             const esc = L.escapeHtml;
-            const groups = [
-                ["trafficReferrers", traffic && traffic.referrers],
-                ["trafficDevices", traffic && traffic.devices],
-                ["trafficCountries", traffic && traffic.countries],
-                ["trafficBrowsers", traffic && traffic.browsers],
-                ["trafficOses", traffic && traffic.oses],
-                ["trafficUtmSources", traffic && traffic.utmSources],
-                ["trafficUtmCampaigns", traffic && traffic.utmCampaigns]
-            ];
-            groups.forEach(([id, rows]) => {
+            mapping.forEach(([id, rows]) => {
                 const el = document.getElementById(id);
+                if (!el) return;
                 el.innerHTML = "";
                 if (!rows || !rows.length) {
                     el.innerHTML = '<div class="traffic-empty">No click data yet.</div>';
@@ -478,10 +802,24 @@
                     el.appendChild(row);
                 });
             });
-            const uniques = Number(traffic && traffic.uniqueVisitors) || 0;
-            trafficSub.textContent = uniques
-                ? `${uniques.toLocaleString()} unique visitors · last 90 days`
-                : "Last 90 days";
+            if (subEl) {
+                const uniques = Number(traffic && traffic.uniqueVisitors) || 0;
+                subEl.textContent = uniques
+                    ? `${uniques.toLocaleString()} unique visitors · last 90 days`
+                    : "Last 90 days";
+            }
+        }
+
+        function renderTraffic(traffic) {
+            renderTrafficInto([
+                ["trafficReferrers", traffic && traffic.referrers],
+                ["trafficDevices", traffic && traffic.devices],
+                ["trafficCountries", traffic && traffic.countries],
+                ["trafficBrowsers", traffic && traffic.browsers],
+                ["trafficOses", traffic && traffic.oses],
+                ["trafficUtmSources", traffic && traffic.utmSources],
+                ["trafficUtmCampaigns", traffic && traffic.utmCampaigns]
+            ], trafficSub, traffic);
         }
 
         function shortUrlOf(l) {
@@ -575,10 +913,10 @@
                     <td class="date" title="${formatDate(l.createdAt)}">${relDate(l.createdAt)}${expiryNote(l)}</td>
                     <td class="actions-col">
                         <div class="row-actions">
+                            <button class="btn tiny stats-btn" data-code="${code}" type="button">Stats</button>
                             <button class="btn tiny copy-btn" data-url="${short}" type="button">Copy</button>
                             <button class="btn tiny qr-btn" data-url="${short}" type="button">QR</button>
-                            <button class="btn tiny edit-btn" data-code="${code}" data-url="${orig}" type="button">Edit</button>
-                            <a class="btn tiny" href="${short}" target="_blank" rel="noopener noreferrer">Open</a>
+                            <button class="btn tiny edit-btn" data-code="${code}" type="button">Edit</button>
                             <button class="btn tiny btn-danger del-btn" data-code="${code}" type="button">Delete</button>
                         </div>
                     </td>
@@ -611,10 +949,12 @@
                         <span class="date">${relDate(l.createdAt)}${expiryNote(l)}</span>
                     </div>
                     <div class="lc-actions">
+                        <button class="btn stats-btn" data-code="${code}" type="button">Stats</button>
                         <button class="btn copy-btn" data-url="${short}" type="button">Copy</button>
                         <button class="btn qr-btn" data-url="${short}" type="button">QR</button>
-                        <button class="btn edit-btn" data-code="${code}" data-url="${orig}" type="button">Edit</button>
-                        <button class="btn del btn-danger del-btn" data-code="${code}" type="button">Delete</button>
+                        <button class="btn edit-btn" data-code="${code}" type="button">Edit</button>
+                        <button class="btn pause-btn" data-code="${code}" type="button"${isModerationLocked(l) ? ' disabled title="Disabled by moderation"' : ''}>${l.disabled ? "Resume" : "Pause"}</button>
+                        <button class="btn btn-danger del-btn" data-code="${code}" type="button">Delete</button>
                     </div>
                 `;
                 linksCards.appendChild(card);
@@ -647,14 +987,19 @@
                 allLinks = data.links || [];
                 currentPage = data.page || 1;
                 totalPages = data.totalPages || 1;
-                accountTotal = data.total || 0;
+                accountTotal = data.accountTotalLinks !== undefined ? data.accountTotalLinks : (data.total || 0);
                 accountTotalClicks = data.accountTotalClicks || 0;
                 accountTopClicks = data.accountTopClicks || 0;
                 accountUniqueVisitors = (data.traffic && data.traffic.uniqueVisitors) || 0;
                 accountClicksByDay = data.clicksByDay || [];
                 renderAll(allLinks);
                 renderTraffic(data.traffic);
-                statusRow.textContent = `Showing ${allLinks.length} of ${accountTotal} links`;
+                renderQuota(data.quota);
+                const filteredTotal = data.total || 0;
+                const isFiltered = !!q || currentFilter !== "all";
+                statusRow.textContent = isFiltered
+                    ? `Showing ${allLinks.length} of ${filteredTotal} matching links`
+                    : `Showing ${allLinks.length} of ${accountTotal} links`;
                 pageInfo.textContent = `Page ${currentPage} of ${totalPages}`;
                 prevPage.disabled = currentPage <= 1;
                 nextPage.disabled = currentPage >= totalPages;
@@ -668,6 +1013,60 @@
             }
         }
 
+        async function openStatsModal(code) {
+            const link = allLinks.find((x) => x.shortCode === code);
+            activeStatsShortUrl = link ? shortUrlOf(link) : `${window.location.origin}/${code}`;
+            statsTitle.textContent = `/${code}`;
+            statsSub.textContent = link ? link.originalUrl : activeStatsShortUrl;
+            statsError.hidden = true;
+            statsError.textContent = "";
+            statsContent.hidden = true;
+            statsLoading.hidden = false;
+            openModal(statsModal);
+
+            try {
+                let payload;
+                if (DEMO_MODE) {
+                    payload = getDemoLinkStats(code);
+                    if (!payload) throw new Error("Sample link not found.");
+                } else {
+                    const token = await auth.currentUser.getIdToken(true);
+                    const response = await fetch(`/api/links?shortCode=${encodeURIComponent(code)}&stats=1`, {
+                        headers: { Authorization: `Bearer ${token}` }
+                    });
+                    payload = await response.json().catch(() => ({}));
+                    if (!response.ok) throw new Error(payload.error || `Status ${response.status}`);
+                }
+                if (payload.link) {
+                    activeStatsShortUrl = payload.link.shortUrl || activeStatsShortUrl;
+                    statsTitle.textContent = `/${payload.link.shortCode}`;
+                    statsSub.textContent = payload.link.originalUrl || activeStatsShortUrl;
+                    statsTotalClicks.textContent = Number(payload.link.clickCount || 0).toLocaleString();
+                }
+                const series = payload.clicksByDay || [];
+                const last30 = series.reduce((sum, pt) => sum + (Number(pt.c) || 0), 0);
+                const uniques = Number(payload.traffic && payload.traffic.uniqueVisitors) || 0;
+                statsUnique.textContent = uniques.toLocaleString();
+                statsLast30.textContent = last30.toLocaleString();
+                renderSparkline(statsSparkWrap, statsSparkline, statsSparkSummary, statsSparkAxis, statsSparkTooltip, series);
+                renderTrafficInto([
+                    ["statsReferrers", payload.traffic && payload.traffic.referrers],
+                    ["statsDevices", payload.traffic && payload.traffic.devices],
+                    ["statsCountries", payload.traffic && payload.traffic.countries],
+                    ["statsBrowsers", payload.traffic && payload.traffic.browsers],
+                    ["statsOses", payload.traffic && payload.traffic.oses],
+                    ["statsUtmSources", payload.traffic && payload.traffic.utmSources],
+                    ["statsUtmCampaigns", payload.traffic && payload.traffic.utmCampaigns]
+                ], statsTrafficSub, payload.traffic);
+                statsLoading.hidden = true;
+                statsContent.hidden = false;
+            } catch (error) {
+                statsLoading.hidden = true;
+                statsError.textContent = error.message || "Could not load link analytics.";
+                statsError.hidden = false;
+            }
+        }
+
         document.body.addEventListener("click", async (e) => {
             const t = e.target;
             if (t.classList && t.dataset.copy) {
@@ -678,22 +1077,66 @@
                 await navigator.clipboard.writeText(t.dataset.url || "");
                 showToast("Copied");
             }
+            if (t.classList.contains("stats-btn")) {
+                const code = t.dataset.code;
+                if (code) await openStatsModal(code);
+                return;
+            }
             if (t.classList.contains("qr-btn")) {
                 currentQrUrl = t.dataset.url || "";
                 qrcodeContainer.innerHTML = "";
                 new QRCode(qrcodeContainer, { text: currentQrUrl, width: 220, height: 220 });
                 openModal(qrModal);
             }
-            if (DEMO_MODE && (t.classList.contains("edit-btn") || t.classList.contains("del-btn"))) {
+            if (DEMO_MODE && (t.classList.contains("edit-btn") || t.classList.contains("del-btn") || t.classList.contains("pause-btn"))) {
                 showToast("Demo mode — read-only");
+                return;
+            }
+            if (t.classList.contains("pause-btn")) {
+                const code = t.dataset.code;
+                const item = allLinks.find((x) => x.shortCode === code);
+                if (!item || isModerationLocked(item)) return;
+                const nextDisabled = !item.disabled;
+                t.disabled = true;
+                try {
+                    const token = await auth.currentUser.getIdToken(true);
+                    const response = await fetch(`/api/links?shortCode=${encodeURIComponent(code)}`, {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+                        body: JSON.stringify({ disabled: nextDisabled })
+                    });
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok) throw new Error(data.error || `Status ${response.status}`);
+                    item.disabled = nextDisabled;
+                    item.disabledBy = nextDisabled ? "owner" : null;
+                    renderAll(allLinks);
+                    showToast(nextDisabled ? "Link paused" : "Link resumed");
+                } catch (error) {
+                    showToast(error.message || "Could not update link");
+                    t.disabled = false;
+                }
                 return;
             }
             if (t.classList.contains("edit-btn")) {
                 const code = t.dataset.code;
-                if (!code) return;
+                const item = allLinks.find((x) => x.shortCode === code);
+                if (!code || !item) return;
                 pendingEditCode = code;
-                editShort.innerHTML = `Editing the destination for <strong>/${L.escapeHtml(code)}</strong>`;
-                editUrl.value = t.dataset.url || "";
+                pendingEditLink = item;
+                editShort.innerHTML = `Editing <strong>/${L.escapeHtml(code)}</strong>`;
+                editUrl.value = item.originalUrl || "";
+                editExpiry.value = "__keep__";
+                editExpiryHint.textContent = item.expiresAt
+                    ? (isExpired(item) ? `Currently expired (${formatDate(item.expiresAt)})` : `Currently expires ${formatDate(item.expiresAt)}`)
+                    : "Currently never expires";
+                const locked = isModerationLocked(item);
+                editPaused.checked = !!item.disabled;
+                editPaused.disabled = locked;
+                editPausedLabel.classList.toggle("locked", locked);
+                editPausedHint.hidden = !locked;
+                editPausedHint.textContent = locked ? "This link was disabled by moderation and cannot be resumed here." : "";
+                editError.hidden = true;
+                editError.textContent = "";
                 openModal(editModal);
                 editUrl.select();
             }
@@ -707,6 +1150,23 @@
                 openModal(confirmModal);
             }
         });
+
+        statsCopyBtn.addEventListener("click", async () => {
+            if (!activeStatsShortUrl) return;
+            try { await navigator.clipboard.writeText(activeStatsShortUrl); showToast("Copied"); }
+            catch { showToast("Copy failed"); }
+        });
+        statsQrBtn.addEventListener("click", () => {
+            if (!activeStatsShortUrl) return;
+            currentQrUrl = activeStatsShortUrl;
+            closeModal(statsModal);
+            qrcodeContainer.innerHTML = "";
+            new QRCode(qrcodeContainer, { text: currentQrUrl, width: 220, height: 220 });
+            openModal(qrModal);
+        });
+        statsClose.addEventListener("click", () => closeModal(statsModal));
+        statsCloseIcon.addEventListener("click", () => closeModal(statsModal));
+        statsModal.addEventListener("click", (e) => { if (e.target === statsModal) closeModal(statsModal); });
 
         let currentQrUrl = "";
 
@@ -775,7 +1235,7 @@
             btn.textContent = "Deleting…";
             try {
                 const token = await auth.currentUser.getIdToken(true);
-                const response = await fetch(`/api/links?shortCode=${code}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
+                const response = await fetch(`/api/links?shortCode=${encodeURIComponent(code)}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
                 if (!response.ok) {
                     const data = await response.json().catch(() => ({}));
                     throw new Error(data.error || `Status ${response.status}`);
@@ -798,37 +1258,114 @@
 
         confirmModal.addEventListener("click", (e) => { if (e.target === confirmModal) { closeModal(confirmModal); pendingDeleteCode = null; pendingDeleteBtn = null; pendingRevokeId = null; } });
 
-        editCancel.addEventListener("click", () => { pendingEditCode = null; closeModal(editModal); });
-        editModal.addEventListener("click", (e) => { if (e.target === editModal) { pendingEditCode = null; closeModal(editModal); } });
+        editCancel.addEventListener("click", () => { pendingEditCode = null; pendingEditLink = null; closeModal(editModal); });
+        editModal.addEventListener("click", (e) => { if (e.target === editModal) { pendingEditCode = null; pendingEditLink = null; closeModal(editModal); } });
         editUrl.addEventListener("keydown", (e) => {
             if (e.key === "Enter") { e.preventDefault(); editSave.click(); }
         });
         editSave.addEventListener("click", async () => {
-            if (!pendingEditCode) return;
+            if (!pendingEditCode || !pendingEditLink) return;
             const code = pendingEditCode;
-            const newUrl = editUrl.value.trim();
+            const item = pendingEditLink;
+            const payload = { originalUrl: editUrl.value.trim() };
+            if (editExpiry.value !== "__keep__") {
+                payload.expiresIn = editExpiry.value;
+            }
+            const locked = isModerationLocked(item);
+            if (!locked && editPaused.checked !== !!item.disabled) {
+                payload.disabled = editPaused.checked;
+            }
             editSave.disabled = true;
             editSave.textContent = "Saving…";
+            editError.hidden = true;
             try {
                 const token = await auth.currentUser.getIdToken(true);
                 const response = await fetch(`/api/links?shortCode=${encodeURIComponent(code)}`, {
                     method: "PATCH",
                     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-                    body: JSON.stringify({ originalUrl: newUrl })
+                    body: JSON.stringify(payload)
                 });
                 const data = await response.json().catch(() => ({}));
                 if (!response.ok) throw new Error(data.error || `Status ${response.status}`);
-                const item = allLinks.find((x) => x.shortCode === code);
-                if (item) item.originalUrl = data.originalUrl || newUrl;
+                item.originalUrl = data.originalUrl || payload.originalUrl;
+                if (Object.prototype.hasOwnProperty.call(data, "expiresAt")) item.expiresAt = data.expiresAt;
+                if (Object.prototype.hasOwnProperty.call(data, "disabled")) {
+                    item.disabled = data.disabled;
+                    item.disabledBy = data.disabled ? (data.disabledBy || "owner") : null;
+                }
                 pendingEditCode = null;
+                pendingEditLink = null;
                 closeModal(editModal);
                 renderAll(allLinks);
-                showToast("Destination updated");
+                showToast("Link updated");
             } catch (error) {
-                showToast(error.message === "Failed to fetch" ? "Update failed" : (error.message || "Update failed"));
+                editError.textContent = error.message === "Failed to fetch" ? "Update failed" : (error.message || "Update failed");
+                editError.hidden = false;
             } finally {
                 editSave.disabled = false;
                 editSave.textContent = "Save";
+            }
+        });
+
+        function openNewLinkModal() {
+            if (DEMO_MODE) { showToast("Demo mode — sign in to create links"); return; }
+            if (!auth.currentUser) { openSigninModal(); return; }
+            newLinkForm.reset();
+            newLinkError.hidden = true;
+            newLinkError.textContent = "";
+            newLinkResult.hidden = true;
+            openModal(newLinkModal);
+            newLinkUrl.focus();
+        }
+        newLinkBtn.addEventListener("click", openNewLinkModal);
+        newLinkCancel.addEventListener("click", () => closeModal(newLinkModal));
+        newLinkModal.addEventListener("click", (e) => { if (e.target === newLinkModal) closeModal(newLinkModal); });
+        newLinkCopy.addEventListener("click", async () => {
+            if (!newLinkShort.textContent) return;
+            try { await navigator.clipboard.writeText(newLinkShort.textContent); showToast("Copied"); }
+            catch { showToast("Copy failed"); }
+        });
+        newLinkOpen.addEventListener("click", () => {
+            if (newLinkShort.href) window.open(newLinkShort.href, "_blank", "noopener");
+        });
+        newLinkForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            if (!auth.currentUser) return;
+            newLinkSubmit.disabled = true;
+            newLinkSubmit.textContent = "Creating…";
+            newLinkError.hidden = true;
+            newLinkResult.hidden = true;
+            try {
+                const token = await auth.currentUser.getIdToken(true);
+                const response = await fetch("/api/shorten", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+                    body: JSON.stringify({
+                        originalUrl: newLinkUrl.value.trim(),
+                        customAlias: newLinkAlias.value.trim(),
+                        expiresIn: newLinkExpiry.value || null
+                    })
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(data.error || "Could not shorten URL");
+                newLinkShort.href = data.shortUrl;
+                newLinkShort.textContent = data.shortUrl;
+                newLinkResult.hidden = false;
+                try {
+                    const saved = JSON.parse(localStorage.getItem("linkly_recent_links") || "[]");
+                    const list = Array.isArray(saved) ? saved.filter((x) => x && x.shortUrl !== data.shortUrl) : [];
+                    list.unshift({ originalUrl: data.originalUrl, shortUrl: data.shortUrl, createdAt: Date.now() });
+                    localStorage.setItem("linkly_recent_links", JSON.stringify(list.slice(0, 6)));
+                } catch {}
+                showToast("Short URL ready");
+                newLinkAlias.value = "";
+                await loadLinks(auth.currentUser, 1);
+            } catch (error) {
+                newLinkError.textContent = error.message || "Could not shorten URL";
+                newLinkError.hidden = false;
+            } finally {
+                newLinkSubmit.disabled = false;
+                newLinkSubmit.textContent = "Create link";
             }
         });
 
@@ -849,18 +1386,23 @@
                 closeModal(qrModal);
                 closeModal(confirmModal);
                 closeModal(editModal);
+                closeModal(newLinkModal);
+                closeModal(statsModal);
                 closeModal(accountModal);
                 closeModal(apiModal);
                 pendingDeleteCode = null;
                 pendingDeleteBtn = null;
                 pendingRevokeId = null;
                 pendingEditCode = null;
+                pendingEditLink = null;
                 return;
             }
             if (e.key === "Tab") {
                 const open = qrModal.classList.contains("open") ? qrModal
                     : confirmModal.classList.contains("open") ? confirmModal
                     : editModal.classList.contains("open") ? editModal
+                    : newLinkModal.classList.contains("open") ? newLinkModal
+                    : statsModal.classList.contains("open") ? statsModal
                     : accountModal.classList.contains("open") ? accountModal
                     : apiModal.classList.contains("open") ? apiModal
                     : signinModal.classList.contains("open") ? signinModal : null;
@@ -999,6 +1541,10 @@
             loadApiKeys();
         }
 
+        apiKeysShortcut.addEventListener("click", () => {
+            if (DEMO_MODE) { showToast("Demo mode — sign in to manage API keys"); return; }
+            openApiKeys();
+        });
         document.getElementById("sheetApiKeys").addEventListener("click", openApiKeys);
         document.getElementById("apiClose").addEventListener("click", () => closeModal(apiModal));
         apiModal.addEventListener("click", (e) => { if (e.target === apiModal) closeModal(apiModal); });
@@ -1176,6 +1722,9 @@
                 document.getElementById("sheetEmail").textContent = user.email || "";
                 document.getElementById("sheetApiKeys").hidden = false;
                 await loadLinks(user, readStateFromUrl());
+                if (new URLSearchParams(window.location.search).get("open") === "api-keys") {
+                    openApiKeys();
+                }
             });
 
             // Failsafe: never leave visitors stuck behind the gate if auth never resolves.

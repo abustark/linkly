@@ -65,6 +65,7 @@ module.exports = async (req, res) => {
             return res.status(400).json({ error: alias.error });
         }
 
+        const isCustomAlias = !!alias.alias;
         let shortCode = alias.alias;
         if (shortCode) {
             const existing = await Url.findOne({ shortCode });
@@ -91,13 +92,30 @@ module.exports = async (req, res) => {
             return res.status(429).json({ error: 'Daily link limit reached. Please try again tomorrow.' });
         }
 
-        const newUrl = new Url({
-            originalUrl: destination.url,
-            shortCode: shortCode,
-            userId: userId,
-            expiresAt: expiry.expiresAt
-        });
-        await newUrl.save();
+        let newUrl;
+        const maxSaveAttempts = isCustomAlias ? 1 : 4;
+        for (let attempt = 0; attempt < maxSaveAttempts; attempt += 1) {
+            const candidate = attempt === 0 ? shortCode : await generateUniqueShortCode(Url);
+            try {
+                newUrl = new Url({
+                    originalUrl: destination.url,
+                    shortCode: candidate,
+                    userId: userId,
+                    expiresAt: expiry.expiresAt
+                });
+                await newUrl.save();
+                break;
+            } catch (saveError) {
+                if (saveError && saveError.code === 11000) {
+                    if (isCustomAlias) {
+                        return res.status(409).json({ error: 'This custom alias is already in use.' });
+                    }
+                    if (attempt === maxSaveAttempts - 1) throw saveError;
+                    continue;
+                }
+                throw saveError;
+            }
+        }
 
         res.status(201).json({
             originalUrl: newUrl.originalUrl,

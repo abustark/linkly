@@ -6,6 +6,16 @@
     <meta name="theme-color" content="#f4f7fb">
     <title>API Reference — Linkly</title>
     <meta name="description" content="Create, list, update and delete Linkly short links from your own tools with the public REST API and scoped API keys.">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Linkly">
+    <meta property="og:title" content="API Reference — Linkly">
+    <meta property="og:description" content="Create, list, update, pause, delete and analyze Linkly short links with the public REST API and OpenAPI 3.1 contract.">
+    <meta property="og:url" content="https://linkly-link.vercel.app/api.html">
+    <meta property="og:image" content="https://linkly-link.vercel.app/og-image.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="API Reference — Linkly">
+    <meta name="twitter:description" content="Create, list, update, pause, delete and analyze Linkly short links with the public REST API and OpenAPI 3.1 contract.">
+    <meta name="twitter:image" content="https://linkly-link.vercel.app/og-image.png">
     <link rel="canonical" href="https://linkly-link.vercel.app/api.html">
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -49,19 +59,19 @@
                 <div class="legal-head">
                     <span class="legal-kicker">Developer API</span>
                     <h1>Linkly REST API</h1>
-                    <p class="legal-meta">v1 · OpenAPI 3.1 · updated October 24, 2026</p>
+                    <p class="legal-meta">v1 · OpenAPI 3.1 · updated January 1, 2027</p>
                 </div>
 
                 <p class="api-lead">Create and manage short links from your own scripts, CI pipelines or apps. The API uses the same links, analytics and daily quota as the dashboard, and every request is authenticated with a key you control.</p>
 
                 <div class="api-hero-actions">
-                    <a class="btn btn-primary" href="/dashboard.html">Create an API key</a>
+                    <a class="btn btn-primary" href="/dashboard.html?open=api-keys">Create an API key</a>
                     <a class="btn" href="/openapi.json">OpenAPI spec</a>
                     <a class="btn" href="/dashboard.html?demo=1">Live demo</a>
                 </div>
 
                 <h2 id="auth"><span class="api-num">1</span>Authentication</h2>
-                <p>Open your <a href="/dashboard.html">dashboard</a>, choose <strong>API keys</strong> from the account menu, and create a key. The raw key (<code>lk_live_…</code>) is shown once — store it in an environment variable or secret manager.</p>
+                <p>Open your <a href="/dashboard.html?open=api-keys">dashboard API keys</a>, create a key, and store the raw value (<code>lk_live_…</code>) in an environment variable or secret manager — it is shown once.</p>
                 <p>Send the key with either header:</p>
                 <pre><code>Authorization: Bearer lk_live_your_key_here
 # or
@@ -70,7 +80,13 @@ X-API-Key: lk_live_your_key_here</code></pre>
 
                 <h2 id="quickstart"><span class="api-num">2</span>Quick start</h2>
                 <p>Create a short link:</p>
-                <pre><code>curl -X POST https://linkly-link.vercel.app/api/v1/links \
+                <div class="api-code-group" data-tabs>
+                    <div class="api-tabs" role="tablist" aria-label="Create link examples">
+                        <button class="api-tab" role="tab" type="button" aria-selected="true" data-lang="curl">curl</button>
+                        <button class="api-tab" role="tab" type="button" aria-selected="false" data-lang="js">JavaScript</button>
+                        <button class="api-tab" role="tab" type="button" aria-selected="false" data-lang="py">Python</button>
+                    </div>
+                    <pre data-panel="curl"><code>curl -X POST https://linkly-link.vercel.app/api/v1/links \
   -H "Authorization: Bearer $LINKLY_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
@@ -78,6 +94,34 @@ X-API-Key: lk_live_your_key_here</code></pre>
     "alias": "launch",
     "expiresIn": "30d"
   }'</code></pre>
+                    <pre data-panel="js" hidden><code>const res = await fetch("https://linkly-link.vercel.app/api/v1/links", {
+  method: "POST",
+  headers: {
+    "Authorization": `Bearer ${process.env.LINKLY_API_KEY}`,
+    "Content-Type": "application/json"
+  },
+  body: JSON.stringify({
+    url: "https://example.com/a/very/long/path",
+    alias: "launch",
+    expiresIn: "30d"
+  })
+});
+const { data } = await res.json();
+console.log(data.shortUrl);</code></pre>
+                    <pre data-panel="py" hidden><code>import os, requests
+
+res = requests.post(
+    "https://linkly-link.vercel.app/api/v1/links",
+    headers={"Authorization": f"Bearer {os.environ['LINKLY_API_KEY']}"},
+    json={
+        "url": "https://example.com/a/very/long/path",
+        "alias": "launch",
+        "expiresIn": "30d",
+    },
+    timeout=10,
+)
+print(res.json()["data"]["shortUrl"])</code></pre>
+                </div>
                 <p>Response:</p>
                 <pre><code>{
   "data": {
@@ -101,7 +145,8 @@ X-API-Key: lk_live_your_key_here</code></pre>
                             <tr><td><span class="method get">GET</span></td><td><code>/api/v1/links</code></td><td>List your links with pagination, search and date filters.</td></tr>
                             <tr><td><span class="method post">POST</span></td><td><code>/api/v1/links</code></td><td>Create a link (optional alias and expiry).</td></tr>
                             <tr><td><span class="method get">GET</span></td><td><code>/api/v1/links/{code}</code></td><td>Fetch one link by short code.</td></tr>
-                            <tr><td><span class="method patch">PATCH</span></td><td><code>/api/v1/links/{code}</code></td><td>Change the destination without changing the short code.</td></tr>
+                            <tr><td><span class="method get">GET</span></td><td><code>/api/v1/links/{code}/stats</code></td><td>Fetch 30-day clicks and 90-day traffic breakdown for one link.</td></tr>
+                            <tr><td><span class="method patch">PATCH</span></td><td><code>/api/v1/links/{code}</code></td><td>Update the destination, expiry (<code>expiresIn</code>) or pause state (<code>disabled</code>).</td></tr>
                             <tr><td><span class="method delete">DELETE</span></td><td><code>/api/v1/links/{code}</code></td><td>Delete the link and its click events.</td></tr>
                         </tbody>
                     </table>
@@ -111,16 +156,102 @@ X-API-Key: lk_live_your_key_here</code></pre>
 
                 <h2 id="examples"><span class="api-num">4</span>Examples</h2>
                 <h3>List links</h3>
-                <pre><code>curl "https://linkly-link.vercel.app/api/v1/links?range=30d&amp;pageSize=10" \
+                <div class="api-code-group" data-tabs>
+                    <div class="api-tabs" role="tablist" aria-label="List links examples">
+                        <button class="api-tab" role="tab" type="button" aria-selected="true" data-lang="curl">curl</button>
+                        <button class="api-tab" role="tab" type="button" aria-selected="false" data-lang="js">JavaScript</button>
+                        <button class="api-tab" role="tab" type="button" aria-selected="false" data-lang="py">Python</button>
+                    </div>
+                    <pre data-panel="curl"><code>curl "https://linkly-link.vercel.app/api/v1/links?range=30d&amp;pageSize=10" \
   -H "Authorization: Bearer $LINKLY_API_KEY"</code></pre>
-                <h3>Update a destination</h3>
-                <pre><code>curl -X PATCH https://linkly-link.vercel.app/api/v1/links/launch \
+                    <pre data-panel="js" hidden><code>const res = await fetch(
+  "https://linkly-link.vercel.app/api/v1/links?range=30d&amp;pageSize=10",
+  { headers: { Authorization: `Bearer ${process.env.LINKLY_API_KEY}` } }
+);
+const { data, meta } = await res.json();</code></pre>
+                    <pre data-panel="py" hidden><code>res = requests.get(
+    "https://linkly-link.vercel.app/api/v1/links",
+    params={"range": "30d", "pageSize": 10},
+    headers={"Authorization": f"Bearer {os.environ['LINKLY_API_KEY']}"},
+    timeout=10,
+)
+payload = res.json()</code></pre>
+                </div>
+                <h3>Get link analytics</h3>
+                <div class="api-code-group" data-tabs>
+                    <div class="api-tabs" role="tablist" aria-label="Link analytics examples">
+                        <button class="api-tab" role="tab" type="button" aria-selected="true" data-lang="curl">curl</button>
+                        <button class="api-tab" role="tab" type="button" aria-selected="false" data-lang="js">JavaScript</button>
+                        <button class="api-tab" role="tab" type="button" aria-selected="false" data-lang="py">Python</button>
+                    </div>
+                    <pre data-panel="curl"><code>curl https://linkly-link.vercel.app/api/v1/links/launch/stats \
+  -H "Authorization: Bearer $LINKLY_API_KEY"</code></pre>
+                    <pre data-panel="js" hidden><code>const res = await fetch(
+  "https://linkly-link.vercel.app/api/v1/links/launch/stats",
+  { headers: { Authorization: `Bearer ${process.env.LINKLY_API_KEY}` } }
+);
+const { data } = await res.json();
+console.log(data.uniqueVisitors, data.clicksByDay);</code></pre>
+                    <pre data-panel="py" hidden><code>res = requests.get(
+    "https://linkly-link.vercel.app/api/v1/links/launch/stats",
+    headers={"Authorization": f"Bearer {os.environ['LINKLY_API_KEY']}"},
+    timeout=10,
+)
+stats = res.json()["data"]</code></pre>
+                </div>
+                <h3>Update destination, expiry or pause state</h3>
+                <div class="api-code-group" data-tabs>
+                    <div class="api-tabs" role="tablist" aria-label="Update link examples">
+                        <button class="api-tab" role="tab" type="button" aria-selected="true" data-lang="curl">curl</button>
+                        <button class="api-tab" role="tab" type="button" aria-selected="false" data-lang="js">JavaScript</button>
+                        <button class="api-tab" role="tab" type="button" aria-selected="false" data-lang="py">Python</button>
+                    </div>
+                    <pre data-panel="curl"><code>curl -X PATCH https://linkly-link.vercel.app/api/v1/links/launch \
   -H "Authorization: Bearer $LINKLY_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{ "url": "https://example.com/new-destination" }'</code></pre>
+  -d '{ "url": "https://example.com/new-destination", "expiresIn": "never", "disabled": false }'</code></pre>
+                    <pre data-panel="js" hidden><code>await fetch("https://linkly-link.vercel.app/api/v1/links/launch", {
+  method: "PATCH",
+  headers: {
+    "Authorization": `Bearer ${process.env.LINKLY_API_KEY}`,
+    "Content-Type": "application/json"
+  },
+  body: JSON.stringify({
+    url: "https://example.com/new-destination",
+    expiresIn: "never",
+    disabled: false
+  })
+});</code></pre>
+                    <pre data-panel="py" hidden><code>requests.patch(
+    "https://linkly-link.vercel.app/api/v1/links/launch",
+    headers={"Authorization": f"Bearer {os.environ['LINKLY_API_KEY']}"},
+    json={
+        "url": "https://example.com/new-destination",
+        "expiresIn": "never",
+        "disabled": False,
+    },
+    timeout=10,
+)</code></pre>
+                </div>
                 <h3>Delete a link</h3>
-                <pre><code>curl -X DELETE https://linkly-link.vercel.app/api/v1/links/launch \
+                <div class="api-code-group" data-tabs>
+                    <div class="api-tabs" role="tablist" aria-label="Delete link examples">
+                        <button class="api-tab" role="tab" type="button" aria-selected="true" data-lang="curl">curl</button>
+                        <button class="api-tab" role="tab" type="button" aria-selected="false" data-lang="js">JavaScript</button>
+                        <button class="api-tab" role="tab" type="button" aria-selected="false" data-lang="py">Python</button>
+                    </div>
+                    <pre data-panel="curl"><code>curl -X DELETE https://linkly-link.vercel.app/api/v1/links/launch \
   -H "Authorization: Bearer $LINKLY_API_KEY"</code></pre>
+                    <pre data-panel="js" hidden><code>await fetch("https://linkly-link.vercel.app/api/v1/links/launch", {
+  method: "DELETE",
+  headers: { Authorization: `Bearer ${process.env.LINKLY_API_KEY}` }
+});</code></pre>
+                    <pre data-panel="py" hidden><code>requests.delete(
+    "https://linkly-link.vercel.app/api/v1/links/launch",
+    headers={"Authorization": f"Bearer {os.environ['LINKLY_API_KEY']}"},
+    timeout=10,
+)</code></pre>
+                </div>
 
                 <h2 id="limits"><span class="api-num">5</span>Rate limits and quota</h2>
                 <ul>
@@ -140,10 +271,12 @@ X-API-Key: lk_live_your_key_here</code></pre>
                         </thead>
                         <tbody>
                             <tr><td>400</td><td><code>invalid_url</code></td><td>The destination is missing, malformed, or not http(s).</td></tr>
-                            <tr><td>400</td><td><code>invalid_alias</code></td><td>The alias does not match the allowed pattern.</td></tr>
-                            <tr><td>400</td><td><code>invalid_expiry</code></td><td><code>expiresIn</code> is not one of <code>1d</code>, <code>7d</code>, <code>30d</code>.</td></tr>
+                            <tr><td>400</td><td><code>invalid_alias</code></td><td>The alias is reserved or does not match the allowed pattern.</td></tr>
+                            <tr><td>400</td><td><code>invalid_expiry</code></td><td><code>expiresIn</code> is not one of <code>1d</code>, <code>7d</code>, <code>30d</code> (or <code>never</code> / <code>null</code> on PATCH).</td></tr>
+                            <tr><td>400</td><td><code>invalid_disabled</code></td><td><code>disabled</code> on PATCH is not a boolean.</td></tr>
+                            <tr><td>400</td><td><code>missing_fields</code></td><td>PATCH body omitted all updatable fields.</td></tr>
                             <tr><td>401</td><td><code>invalid_api_key</code></td><td>Missing, revoked or unrecognised API key.</td></tr>
-                            <tr><td>403</td><td><code>forbidden</code></td><td>The key does not own that link.</td></tr>
+                            <tr><td>403</td><td><code>forbidden</code> / <code>moderation_locked</code></td><td>The key does not own that link, or the link was disabled by moderation.</td></tr>
                             <tr><td>404</td><td><code>not_found</code></td><td>No link exists with that short code.</td></tr>
                             <tr><td>409</td><td><code>alias_taken</code></td><td>The alias is already in use.</td></tr>
                             <tr><td>429</td><td><code>rate_limited</code> / <code>quota_exceeded</code></td><td>Slow down or wait for the daily quota to reset.</td></tr>
@@ -177,5 +310,68 @@ X-API-Key: lk_live_your_key_here</code></pre>
     </footer>
 
     <script src="/shared.js"></script>
+    <script>
+        (function () {
+            // Sync every language tab group so picking JS or Python updates the page.
+            const groups = Array.from(document.querySelectorAll("[data-tabs]"));
+            function setLang(lang) {
+                groups.forEach((group) => {
+                    group.querySelectorAll(".api-tab").forEach((tab) => {
+                        tab.setAttribute("aria-selected", tab.dataset.lang === lang ? "true" : "false");
+                    });
+                    group.querySelectorAll("pre[data-panel]").forEach((pre) => {
+                        pre.hidden = pre.dataset.panel !== lang;
+                    });
+                });
+            }
+            groups.forEach((group) => {
+                const tabs = Array.from(group.querySelectorAll(".api-tab"));
+                group.addEventListener("click", (e) => {
+                    const tab = e.target.closest(".api-tab");
+                    if (tab) setLang(tab.dataset.lang);
+                });
+                group.addEventListener("keydown", (e) => {
+                    const idx = tabs.indexOf(document.activeElement);
+                    if (idx === -1) return;
+                    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+                        e.preventDefault();
+                        const next = tabs[(idx + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length];
+                        setLang(next.dataset.lang);
+                        next.focus();
+                    }
+                });
+            });
+
+            // Add a copy button to every code block.
+            document.querySelectorAll(".api-page pre").forEach((pre) => {
+                const wrap = document.createElement("div");
+                wrap.className = "api-code-wrap";
+                pre.parentNode.insertBefore(wrap, pre);
+                wrap.appendChild(pre);
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "api-copy-btn";
+                btn.textContent = "Copy";
+                btn.setAttribute("aria-label", "Copy code snippet");
+                btn.addEventListener("click", async () => {
+                    const code = pre.querySelector("code");
+                    const text = code ? code.textContent : pre.textContent;
+                    try {
+                        await navigator.clipboard.writeText(text);
+                        btn.textContent = "Copied";
+                        btn.classList.add("copied");
+                        setTimeout(() => {
+                            btn.textContent = "Copy";
+                            btn.classList.remove("copied");
+                        }, 1400);
+                    } catch (err) {
+                        btn.textContent = "Failed";
+                        setTimeout(() => { btn.textContent = "Copy"; }, 1400);
+                    }
+                });
+                wrap.appendChild(btn);
+            });
+        })();
+    </script>
 </body>
 </html>

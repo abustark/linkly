@@ -7,11 +7,38 @@ This document tracks every commit following the `2.x` versioning schema:
 - **One version number per agent response / request batch** — not per issue, not per commit: a single owner request (even if it fixes many issues) consumes exactly ONE version number, multiple commits inside one response all take that same number (fold follow-up fixes into it — never burn a second number), and only a genuinely new owner request (a new response turn) advances the number.
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `2.2.5`** (current head is `2.2.4` — see below)
+> - **`main` → `2.2.6`** (current head is `2.2.5` — see below)
 
 ---
 
 ## Commit History
+
+### 2.2.5 - hardening fixes, dashboard controls, and per-link analytics
+
+- **Date**: 2027-01-01
+- **Why**: close remaining edge cases across account cleanup, aliases, and live/demo counts, add day-to-day dashboard controls (create, pause/resume, expiry edits, quota, interactive chart tooltips), and expose per-link analytics in both the dashboard and public REST API.
+- **Changes**:
+  - **Bug fixes & hygiene**:
+    - `api/account.js`: delete `ApiKey` records when deleting an account and return `deletedKeys`.
+    - `api/_utils/linkUtils.js`: reject reserved aliases (`api`, `demo`, `docs`, `dashboard`, `privacy`, `terms`, etc.) that would be shadowed by app routes.
+    - `api/shorten.js`, `api/v1/links.js`: handle MongoDB duplicate-key errors (`11000`) — return `409` for custom-alias races and retry auto-generated codes.
+    - `api/links.js`: reuse `buildShortUrl()` in CSV export and `parseDestination()` in `PATCH`; return `accountTotalLinks` so KPI cards stay account-wide when searching or filtering (matching demo mode), while status text reports the filtered match count.
+    - `public/dashboard.html`: URL-encode `shortCode` on `DELETE`.
+    - `public/index.html`: hide the header Google button while the centered sign-in card is shown so desktop signed-out home renders a single button.
+    - `PROJECT-INFO.md`: sync `sw.js` cache version (`linkly-v23`), Google OAuth popup flow, and API/dashboard capabilities.
+  - **Dashboard polish**:
+    - Added a daily link-quota pill backed by `getDailyQuotaUsage()` in `api/_utils/rateLimit.js` (safe no-op when disconnected).
+    - Added an in-dashboard `+ New link` modal posting to `/api/shorten` and updating recent links, table, and quota in place.
+    - Extended `PATCH /api/links` and `PATCH /api/v1/links/{code}` with `expiresIn` (including `never` / `null`) and owner `disabled` pause/resume; blocked overriding moderation takedowns (`disabledBy !== 'owner'`). Updated the dashboard Edit modal and mobile card actions.
+    - Upgraded the 30-day sparkline with axis labels, 7-day delta, dashed midline, and hover/touch/keyboard tooltips.
+    - Added a desktop `API keys` shortcut and `/dashboard.html?open=api-keys` deep-link support.
+  - **Per-link analytics & API docs**:
+    - Extracted shared `trafficBreakdown()` and `buildDailySeries()` helpers to `api/_utils/analytics.js`.
+    - Added `GET /api/links?shortCode=<code>&stats=1`, `GET /api/v1/links/{code}/stats` (`api/v1/links/[code]/stats.js`, registered in `server.js`), and updated `public/openapi.json`.
+    - Added a per-link analytics modal in `public/dashboard.html` (backed by deterministic per-link sample data via `getDemoLinkStats()` in `public/demo-data.js` when in demo mode), and replaced the redundant table `Open` button with `Stats`.
+    - Upgraded `public/api.html` and `public/api.css` with Open Graph/Twitter metadata, synced `curl` / `JavaScript` / `Python` tabs, per-block copy buttons, updated endpoint/error docs, and `?open=api-keys` links.
+  - Service-worker cache bumped to `linkly-v23`.
+- **Verification**: no tests, builds, or browser checks run (manual verification deferred on request).
 
 ### 2.2.4 - rebuild the API reference page with a real docs layout
 

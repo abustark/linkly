@@ -49,6 +49,7 @@ const cleanupRoute = require('./api/cleanup');
 const keysRoute = require('./api/keys');
 const v1LinksRoute = require('./api/v1/links');
 const v1LinkRoute = require('./api/v1/links/[code]');
+const v1LinkStatsRoute = require('./api/v1/links/[code]/stats');
 
 app.all('/api/health', (req, res) => healthRoute(req, res));
 app.post('/api/shorten', (req, res) => shortenRoute(req, res));
@@ -61,6 +62,7 @@ app.all('/api/admin', (req, res) => adminRoute(req, res));
 app.all('/api/cleanup', (req, res) => cleanupRoute(req, res));
 app.all('/api/keys', (req, res) => keysRoute(req, res));
 app.all('/api/v1/links', (req, res) => v1LinksRoute(req, res));
+app.all('/api/v1/links/:code/stats', (req, res) => v1LinkStatsRoute(req, res));
 app.all('/api/v1/links/:code', (req, res) => v1LinkRoute(req, res));
 app.get('/demo', (req, res) => res.redirect(302, '/dashboard.html?demo=1'));
 app.get('/docs', (req, res) => res.redirect(302, '/api.html'));

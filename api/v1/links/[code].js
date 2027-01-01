@@ -3,7 +3,7 @@ const Url = require('../../_models/Url');
 const Click = require('../../_models/Click');
 const { checkRateLimit } = require('../../_utils/rateLimit');
 const { authenticateApiKey } = require('../../_utils/apiKeys');
-const { buildShortUrl, parseDestination } = require('../../_utils/linkUtils');
+const { buildShortUrl, parseDestination, resolveExpiry } = require('../../_utils/linkUtils');
 
 const API_RATE_LIMIT = 120;
 const API_RATE_WINDOW_MS = 60000;
@@ -79,11 +79,53 @@ module.exports = async (req, res) => {
 
         if (req.method === 'PATCH') {
             const body = req.body || {};
-            const destination = parseDestination(body.url || body.originalUrl);
-            if (destination.error) {
-                return sendError(res, 400, 'invalid_url', destination.error);
+            const hasUrl = Object.prototype.hasOwnProperty.call(body, 'url')
+                || Object.prototype.hasOwnProperty.call(body, 'originalUrl');
+            const hasExpiry = Object.prototype.hasOwnProperty.call(body, 'expiresIn');
+            const hasDisabled = Object.prototype.hasOwnProperty.call(body, 'disabled');
+
+            if (!hasUrl && !hasExpiry && !hasDisabled) {
+                return sendError(res, 400, 'missing_fields', 'Provide at least one of url, expiresIn, or disabled.');
             }
-            link.originalUrl = destination.url;
+
+            if (hasUrl) {
+                const destination = parseDestination(body.url !== undefined ? body.url : body.originalUrl);
+                if (destination.error) {
+                    return sendError(res, 400, 'invalid_url', destination.error);
+                }
+                link.originalUrl = destination.url;
+            }
+
+            if (hasExpiry) {
+                const rawExpiry = body.expiresIn;
+                if (rawExpiry === null || rawExpiry === '' || rawExpiry === 'never') {
+                    link.expiresAt = null;
+                } else {
+                    const expiry = resolveExpiry(rawExpiry);
+                    if (expiry.error) {
+                        return sendError(res, 400, 'invalid_expiry', expiry.error);
+                    }
+                    link.expiresAt = expiry.expiresAt;
+                }
+            }
+
+            if (hasDisabled) {
+                if (typeof body.disabled !== 'boolean') {
+                    return sendError(res, 400, 'invalid_disabled', 'disabled must be a boolean.');
+                }
+                if (body.disabled === false && link.disabled && link.disabledBy && link.disabledBy !== 'owner') {
+                    return sendError(res, 403, 'moderation_locked', 'This link was disabled by moderation and cannot be re-enabled.');
+                }
+                link.disabled = body.disabled;
+                if (body.disabled) {
+                    link.disabledAt = new Date();
+                    link.disabledBy = 'owner';
+                } else {
+                    link.disabledAt = null;
+                    link.disabledBy = null;
+                }
+            }
+
             await link.save();
             return res.status(200).json({ data: publicLink(req, link) });
         }

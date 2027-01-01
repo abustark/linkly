@@ -40,7 +40,7 @@
 | ODM | Mongoose | ^7.5.0 | Schema/queries (`api/_models`) |
 | Auth (server) | firebase-admin | ^13.5.0 | Verifies Firebase ID tokens (Bearer JWTs) |
 | Auth (client) | Firebase JS SDK | **v10.12.2** (modular ESM, v8-style facade `window.LinklyFirebase`) | Client session state |
-| Sign-in | Google Identity Services (`accounts.google.com/gsi/client`) | current, unversioned | Google button + One Tap credential flow (no OAuth redirect chain) |
+| Sign-in | Google Identity Services (`accounts.google.com/gsi/client`) | current, unversioned | Custom `.btn-google` + OAuth popup token flow (`initTokenClient`) + One Tap fallback |
 | API keys | Node `crypto` | built-in | `lk_live_` key generation + SHA-256 hashing at rest |
 | Hosting (prod) | Vercel Serverless Functions | `api/*.js` + `vercel.json` routing/headers | Production deployment |
 | Hosting (dev) | Express + nodemon | ^3.0.1 (nodemon) | `npm run dev` on :5000 |
@@ -48,7 +48,7 @@
 | Frontend | Vanilla HTML5 / CSS3 / JavaScript | ES2022+, **zero frameworks, zero build step** | Single responsive pages |
 | QR codes | qrcodejs | 1.0.0 (self-hosted in `public/vendor/`, MIT) | QR render + PNG download |
 | Fonts | Google Fonts | Inter, Sora, Playfair Display | Body / display / footer accent |
-| PWA | Hand-written service worker + Web App Manifest | versioned cache in `sw.js` (`linkly-v6`) | Installable app, offline shell |
+| PWA | Hand-written service worker + Web App Manifest | versioned cache in `sw.js` (`linkly-v23`) | Installable app, offline shell |
 | SEO | canonical, Open Graph, JSON-LD, robots.txt, sitemap.xml, branded 404 | — | Discoverability |
 | Testing | Node built-in test runner (`node --test`) | **36 tests / 4 files** | `npm test` |
 | Browser QA | Playwright harness (stubbed Firebase v10 ESM modules) | external harness | Desktop + mobile flow verification, dated captures in `artifacts/` (local-only) |
@@ -70,16 +70,16 @@
 
 ## 4. Feature inventory (technical depth for bullet generation)
 
-1. **Shorten + custom aliases** — alias regex validation, `409` on collision, word-list fallback codes generated to match the routing pattern (invariant-tested); shared helpers in `api/_utils/linkUtils.js` used by both the dashboard and public API.
+1. **Shorten + custom aliases** — alias regex and reserved-route validation, `409` on collision (including Mongo `11000` race handling), word-list fallback codes generated to match the routing pattern (invariant-tested); shared helpers in `api/_utils/linkUtils.js` used by both the dashboard and public API.
 2. **Redirect analytics** — `302` redirect with atomic click increments; clicks bucketed by day into `clicksByDay` for a 30-day time series while preserving lifetime totals.
-3. **Dashboard** — search via `$or` with regex-metacharacter escaping, `7d/30d/All` date filters, and a single-query `$facet` aggregation returning links + aggregates + series + traffic (no N+1 round trips); five stat cards including unique visitors.
-4. **Traffic breakdown** — top referrers, devices, countries, browsers, operating systems, UTM sources and campaigns from one aggregation facet pipeline.
+3. **Dashboard** — search via `$or` with regex-metacharacter escaping, `7d/30d/All` date filters, and a single-query `$facet` aggregation returning account-wide KPIs (`Total Links`, `Total Clicks`, `Unique Visitors`, `Top Link`), 30-day series, traffic, and daily quota usage. Includes in-dashboard link creation, interactive sparkline tooltips with 7-day delta, owner pause/resume, expiry editing, and a per-link analytics modal (`GET /api/links?shortCode=<code>&stats=1`).
+4. **Traffic breakdown** — top referrers, devices, countries, browsers, operating systems, UTM sources and campaigns from one shared aggregation pipeline (`api/_utils/analytics.js`), available both account-wide and per link.
 5. **Unique visitors** — a salted HMAC of IP + user-agent + UTC day, truncated and stored only as a rotating hash; the raw IP and full UA are never persisted. Disabled when `VISITOR_HASH_SECRET` is unset.
 6. **QR codes** — preview modal + PNG download (self-hosted qrcodejs).
 7. **CSV export** — `GET /api/links?format=csv` streams the current filtered view as CSV with RFC 4180 quoting and formula-injection guards; `401` without a valid session. Demo mode exports the sample workspace client-side.
-8. **Google sign-in (fast path)** — GIS credential/One Tap → ID token → `signInWithCredential` (single API verification; deliberately avoids slow OAuth redirect flows) → `firebase-admin` verification server-side.
-9. **Public REST API v1** — `GET/POST /api/v1/links`, `GET/PATCH/DELETE /api/v1/links/{code}`; pagination, search, date filters, structured `{ error: { code, message } }` responses; 120 requests/minute per key with `X-RateLimit-*` headers; creation shares the dashboard's daily quota.
-10. **API-key lifecycle** — create/list/revoke from the dashboard, raw key shown once, SHA-256 hash at rest, `lastUsedAt` stamped (throttled), max 10 active keys, keys never recoverable.
+8. **Google sign-in (fast path)** — custom `.btn-google` button backed by `google.accounts.oauth2.initTokenClient` popup (plus One Tap ID-token fallback) → `signInWithCredential` → `firebase-admin` verification server-side.
+9. **Public REST API v1** — `GET/POST /api/v1/links`, `GET/PATCH/DELETE /api/v1/links/{code}`, `GET /api/v1/links/{code}/stats`; pagination, search, date filters, expiry editing and owner pause/resume, per-link analytics, structured `{ error: { code, message } }` responses; 120 requests/minute per key with `X-RateLimit-*` headers; creation shares the dashboard's daily quota.
+10. **API-key lifecycle** — create/list/revoke from the dashboard (also deep-linked via `/dashboard.html?open=api-keys`), raw key shown once, SHA-256 hash at rest, `lastUsedAt` stamped (throttled), max 10 active keys, deleted on account deletion, keys never recoverable.
 11. **Live demo** — `/dashboard.html?demo=1` renders a seeded 12-link workspace, 30-day series and seven traffic groups entirely in the browser; write actions are guarded and demo links show a toast instead of navigating; no database access or shared account.
 12. **Rate limiting** — Mongo-backed sliding window on the shorten endpoint and per API key (persistent across serverless cold starts) with automatic in-memory fallback when the DB is unavailable.
 13. **PWA** — manifest + icons + service-worker offline shell; installable; cache-version bump is a documented workflow rule.

@@ -1,6 +1,7 @@
 const connectToDatabase = require('./_utils/database');
 const Url = require('./_models/Url');
 const Click = require('./_models/Click');
+const ApiKey = require('./_models/ApiKey');
 const admin = require('./_utils/firebase');
 
 const REAUTH_WINDOW_SECONDS = 10 * 60;
@@ -42,7 +43,8 @@ module.exports = async (req, res) => {
         const clickFilter = codes.length
             ? { $or: [{ userId }, { shortCode: { $in: codes } }] }
             : { userId };
-        // Remove clicks first so a partial failure can be retried safely.
+        // Remove API keys and clicks first so a partial failure can be retried safely.
+        const keyResult = await ApiKey.deleteMany({ userId });
         const clickResult = await Click.deleteMany(clickFilter);
         const linkResult = await Url.deleteMany({ userId });
 
@@ -56,7 +58,8 @@ module.exports = async (req, res) => {
         return res.status(200).json({
             success: true,
             deletedLinks: (linkResult && linkResult.deletedCount) || links.length,
-            deletedClicks: (clickResult && clickResult.deletedCount) || 0
+            deletedClicks: (clickResult && clickResult.deletedCount) || 0,
+            deletedKeys: (keyResult && keyResult.deletedCount) || 0
         });
     } catch (error) {
         console.error('Account deletion error:', error);

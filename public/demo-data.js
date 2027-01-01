@@ -94,6 +94,60 @@ const traffic = {
     uniqueVisitors: 3218
 };
 
+function seedFromCode(code) {
+    let h = 2166136261;
+    const str = String(code || '');
+    for (let i = 0; i < str.length; i += 1) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+    }
+    return Math.abs(h);
+}
+
+function scaleRows(rows, ratio, seed) {
+    return rows
+        .map((r, i) => {
+            const jitter = 0.72 + ((seed + i * 37) % 56) / 100;
+            return { k: r.k, c: Math.max(1, Math.round(r.c * ratio * jitter)) };
+        })
+        .sort((a, b) => b.c - a.c);
+}
+
+export function getDemoLinkStats(shortCode) {
+    const link = links.find((l) => l.shortCode === shortCode);
+    if (!link) return null;
+    const totalDemoClicks = links.reduce((sum, l) => sum + (l.clickCount || 0), 0) || 1;
+    const ratio = (link.clickCount || 0) / totalDemoClicks;
+    const seed = seedFromCode(shortCode);
+    const series = SERIES.map((c, index) => {
+        const wave = 0.65 + ((seed + index * 19) % 70) / 100;
+        return { d: dayKey(29 - index), c: Math.max(0, Math.round(c * ratio * wave)) };
+    });
+    return {
+        link: {
+            shortCode: link.shortCode,
+            shortUrl: `https://linkly.link/${link.shortCode}`,
+            originalUrl: link.originalUrl,
+            clickCount: link.clickCount || 0,
+            createdAt: link.createdAt,
+            expiresAt: link.expiresAt || null,
+            disabled: !!link.disabled,
+            disabledBy: link.disabled ? 'owner' : null
+        },
+        clicksByDay: series,
+        traffic: {
+            referrers: scaleRows(traffic.referrers, ratio, seed),
+            devices: scaleRows(traffic.devices, ratio, seed + 3),
+            countries: scaleRows(traffic.countries, ratio, seed + 7),
+            browsers: scaleRows(traffic.browsers, ratio, seed + 11),
+            oses: scaleRows(traffic.oses, ratio, seed + 17),
+            utmSources: scaleRows(traffic.utmSources, ratio, seed + 23),
+            utmCampaigns: scaleRows(traffic.utmCampaigns, ratio, seed + 29),
+            uniqueVisitors: Math.max(1, Math.round(traffic.uniqueVisitors * ratio * 1.15))
+        }
+    };
+}
+
 export const DEMO = {
     workspace: 'Acme Studio',
     note: 'Sample workspace · read-only',

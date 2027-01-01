@@ -94,4 +94,21 @@ async function checkRateLimit(identifier, keyPrefix, options = {}) {
     }
 }
 
-module.exports = { checkRateLimit };
+async function getDailyQuotaUsage(userId, limit) {
+    if (!Number.isFinite(limit) || limit <= 0) {
+        return { used: 0, limit: 0, remaining: null };
+    }
+    try {
+        if (mongoose.connection.readyState !== 1) return null;
+        const windowMs = 86400000;
+        const windowStart = Math.floor(Date.now() / windowMs) * windowMs;
+        const docKey = `shorten-daily:${userId}:${windowStart}`;
+        const doc = await RateLimit.findById(docKey).lean();
+        const used = Math.min((doc && doc.count) || 0, limit);
+        return { used, limit, remaining: Math.max(0, limit - used) };
+    } catch (error) {
+        return null;
+    }
+}
+
+module.exports = { checkRateLimit, getDailyQuotaUsage };

@@ -373,7 +373,9 @@
                     if (nav) window.location.href = "/dashboard.html";
                 }
             } else {
-                gsiButtonContainer.style.display = "block";
+                // Keep the header button hidden while the centered sign-in card
+                // is shown so desktop visitors do not see two identical buttons.
+                gsiButtonContainer.style.display = "none";
                 avatarBtn.style.display = "none";
                 L.renderAvatar(null);
                 document.getElementById("sheetAvatar").innerHTML = avatarBtn.innerHTML;

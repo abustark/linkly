@@ -4,6 +4,15 @@ const MAX_GENERATION_ATTEMPTS = 8;
 
 const ALIAS_PATTERN = /^[a-zA-Z0-9_-]{3,12}$/;
 
+// Route names and static entrypoints intercepted before /:shortCode.
+const RESERVED_ALIASES = new Set([
+    'api', 'demo', 'docs', 'dashboard', 'privacy', 'terms',
+    'robots', 'sitemap', 'favicon', 'manifest', 'icons', 'vendor',
+    'health', 'admin', 'cleanup', 'shorten', 'links', 'keys',
+    'account', 'redirect', '404', 'index', 'login', 'logout',
+    'signin', 'signup', 'static', 'assets'
+]);
+
 // Optional lifetime for a short link. Empty/absent means "never expires".
 const EXPIRY_MS = {
     '1d': 86400000,
@@ -54,6 +63,9 @@ function validateAlias(value) {
     if (!alias) return { alias: null };
     if (!ALIAS_PATTERN.test(alias)) {
         return { error: 'Custom alias must be 3-12 characters using letters, numbers, hyphens, or underscores.' };
+    }
+    if (RESERVED_ALIASES.has(alias.toLowerCase())) {
+        return { error: 'This alias is reserved. Please choose another.' };
     }
     return { alias };
 }

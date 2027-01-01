@@ -112,7 +112,7 @@
         }
       },
       "patch": {
-        "summary": "Update a link destination",
+        "summary": "Update a link destination, expiry, or paused state",
         "operationId": "updateLink",
         "requestBody": {
           "required": true,
@@ -120,8 +120,19 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["url"],
-                "properties": { "url": { "type": "string", "format": "uri" } }
+                "minProperties": 1,
+                "properties": {
+                  "url": { "type": "string", "format": "uri" },
+                  "expiresIn": {
+                    "type": ["string", "null"],
+                    "enum": ["1d", "7d", "30d", "never", null],
+                    "description": "Set a new expiry relative to now, or pass \"never\" / null to remove expiry."
+                  },
+                  "disabled": {
+                    "type": "boolean",
+                    "description": "Pause (true) or resume (false) the link. Cannot override moderation takedowns."
+                  }
+                }
               }
             }
           }
@@ -169,6 +180,32 @@
           "404": { "$ref": "#/components/responses/NotFound" }
         }
       }
+    },
+    "/api/v1/links/{code}/stats": {
+      "parameters": [
+        { "name": "code", "in": "path", "required": true, "schema": { "type": "string" } }
+      ],
+      "get": {
+        "summary": "Get analytics for a link",
+        "operationId": "getLinkStats",
+        "responses": {
+          "200": {
+            "description": "30-day click series and 90-day traffic breakdown for the link.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "$ref": "#/components/schemas/LinkStats" } }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
     }
   },
   "components": {
@@ -190,6 +227,47 @@
           "createdAt": { "type": "string", "format": "date-time" },
           "expiresAt": { "type": ["string", "null"], "format": "date-time" },
           "disabled": { "type": "boolean" }
+        }
+      },
+      "DayPoint": {
+        "type": "object",
+        "properties": {
+          "d": { "type": "string", "format": "date" },
+          "c": { "type": "integer" }
+        }
+      },
+      "TrafficItem": {
+        "type": "object",
+        "properties": {
+          "k": { "type": "string" },
+          "c": { "type": "integer" }
+        }
+      },
+      "TrafficBreakdown": {
+        "type": "object",
+        "properties": {
+          "referrers": { "type": "array", "items": { "$ref": "#/components/schemas/TrafficItem" } },
+          "devices": { "type": "array", "items": { "$ref": "#/components/schemas/TrafficItem" } },
+          "countries": { "type": "array", "items": { "$ref": "#/components/schemas/TrafficItem" } },
+          "browsers": { "type": "array", "items": { "$ref": "#/components/schemas/TrafficItem" } },
+          "oses": { "type": "array", "items": { "$ref": "#/components/schemas/TrafficItem" } },
+          "utmSources": { "type": "array", "items": { "$ref": "#/components/schemas/TrafficItem" } },
+          "utmCampaigns": { "type": "array", "items": { "$ref": "#/components/schemas/TrafficItem" } }
+        }
+      },
+      "LinkStats": {
+        "type": "object",
+        "properties": {
+          "shortCode": { "type": "string" },
+          "shortUrl": { "type": "string", "format": "uri" },
+          "originalUrl": { "type": "string", "format": "uri" },
+          "clickCount": { "type": "integer" },
+          "uniqueVisitors": { "type": "integer" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "expiresAt": { "type": ["string", "null"], "format": "date-time" },
+          "disabled": { "type": "boolean" },
+          "clicksByDay": { "type": "array", "items": { "$ref": "#/components/schemas/DayPoint" } },
+          "traffic": { "$ref": "#/components/schemas/TrafficBreakdown" }
         }
       },
       "ListMeta": {

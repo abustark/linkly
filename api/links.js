@@ -2,6 +2,14 @@ const connectToDatabase = require('./_utils/database');
 const Url = require('./_models/Url');
 const Click = require('./_models/Click');
 const admin = require('./_utils/firebase');
+const { trafficBreakdown, buildDailySeries } = require('./_utils/analytics');
+const { getDailyQuotaUsage } = require('./_utils/rateLimit');
+const {
+    buildShortUrl,
+    parseDestination,
+    resolveExpiry,
+    dailyLinkQuota
+} = require('./_utils/linkUtils');
 
 const CSV_MAX_ROWS = 10000;
 
@@ -28,61 +36,6 @@ async function verify(req, res) {
     }
 }
 
-function trafficFacet(field) {
-    return [
-        { $group: { _id: field, c: { $sum: 1 } } },
-        { $sort: { c: -1 } },
-        { $limit: 6 },
-        { $project: { _id: 0, k: { $ifNull: ['$_id', 'Unknown'] }, c: 1 } }
-    ];
-}
-
-async function trafficBreakdown(userId) {
-    try {
-        const [result] = await Click.aggregate([
-            { $match: { userId } },
-            {
-                $facet: {
-                    referrers: trafficFacet('$referrer'),
-                    devices: trafficFacet('$device'),
-                    countries: trafficFacet('$country'),
-                    browsers: trafficFacet('$browser'),
-                    oses: trafficFacet('$os'),
-                    utmSources: trafficFacet('$utmSource'),
-                    utmCampaigns: trafficFacet('$utmCampaign'),
-                    uniqueVisitors: [
-                        { $match: { visitorHash: { $ne: null } } },
-                        { $group: { _id: '$visitorHash' } },
-                        { $count: 'c' }
-                    ]
-                }
-            }
-        ]);
-        return {
-            referrers: (result && result.referrers) || [],
-            devices: (result && result.devices) || [],
-            countries: (result && result.countries) || [],
-            browsers: (result && result.browsers) || [],
-            oses: (result && result.oses) || [],
-            utmSources: (result && result.utmSources) || [],
-            utmCampaigns: (result && result.utmCampaigns) || [],
-            uniqueVisitors: (result && result.uniqueVisitors && result.uniqueVisitors[0] && result.uniqueVisitors[0].c) || 0
-        };
-    } catch (error) {
-        console.error('Traffic breakdown error:', error);
-        return {
-            referrers: [],
-            devices: [],
-            countries: [],
-            browsers: [],
-            oses: [],
-            utmSources: [],
-            utmCampaigns: [],
-            uniqueVisitors: 0
-        };
-    }
-}
-
 module.exports = async (req, res) => {
     if (req.method === 'GET') {
         try {
@@ -90,6 +43,34 @@ module.exports = async (req, res) => {
             if (!decodedToken) return;
 
             await connectToDatabase();
+
+            // Single-link analytics: ownership checked before querying Click.
+            const statsFlag = String(req.query.stats || '').toLowerCase();
+            if ((statsFlag === '1' || statsFlag === 'true') && req.query.shortCode) {
+                const shortCode = String(req.query.shortCode).trim();
+                const link = await Url.findOne({ shortCode });
+                if (!link) {
+                    return res.status(404).json({ error: 'Short URL not found' });
+                }
+                if (link.userId !== decodedToken.uid) {
+                    return res.status(403).json({ error: 'You do not have permission to view this link.' });
+                }
+                const traffic = await trafficBreakdown({ userId: decodedToken.uid, shortCode: link.shortCode });
+                return res.status(200).json({
+                    link: {
+                        shortCode: link.shortCode,
+                        shortUrl: buildShortUrl(req, link.shortCode),
+                        originalUrl: link.originalUrl,
+                        clickCount: link.clickCount || 0,
+                        createdAt: link.createdAt,
+                        expiresAt: link.expiresAt || null,
+                        disabled: !!link.disabled,
+                        disabledBy: link.disabledBy || null
+                    },
+                    clicksByDay: buildDailySeries(link.clicksByDay),
+                    traffic
+                });
+            }
 
             const page = Math.max(1, parseInt(req.query.page, 10) || 1);
             const pageSize = Math.min(100, Math.max(1, parseInt(req.query.pageSize, 10) || 25));
@@ -119,13 +100,11 @@ module.exports = async (req, res) => {
                     .sort({ createdAt: -1 })
                     .skip(0)
                     .limit(CSV_MAX_ROWS);
-                const proto = req.headers['x-forwarded-proto'] || 'http';
-                const host = req.headers['x-forwarded-host'] || req.headers.host || '';
                 const lines = ['shortCode,shortUrl,originalUrl,clickCount,createdAt,expiresAt'];
                 rows.forEach((row) => {
                     lines.push([
                         row.shortCode,
-                        `${proto}://${host}/${row.shortCode}`,
+                        buildShortUrl(req, row.shortCode),
                         row.originalUrl,
                         row.clickCount || 0,
                         new Date(row.createdAt).toISOString(),
@@ -151,7 +130,7 @@ module.exports = async (req, res) => {
                 {
                     $facet: {
                         totals: [
-                            { $group: { _id: null, totalClicks: { $sum: '$clickCount' }, topClicks: { $max: '$clickCount' } } }
+                            { $group: { _id: null, totalLinks: { $sum: 1 }, totalClicks: { $sum: '$clickCount' }, topClicks: { $max: '$clickCount' } } }
                         ],
                         series: [
                             { $project: { days: { $objectToArray: { $ifNull: ['$clicksByDay', {}] } } } },
@@ -166,13 +145,9 @@ module.exports = async (req, res) => {
 
             const totals = (aggregate && aggregate.totals && aggregate.totals[0]) || {};
             const byDay = new Map(((aggregate && aggregate.series) || []).map((s) => [s._id, s.dayClicks]));
-            const clicksByDay = [];
-            for (let i = 29; i >= 0; i--) {
-                const day = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
-                clicksByDay.push({ d: day, c: byDay.get(day) || 0 });
-            }
-
-            const traffic = await trafficBreakdown(decodedToken.uid);
+            const clicksByDay = buildDailySeries(byDay);
+            const traffic = await trafficBreakdown({ userId: decodedToken.uid });
+            const quota = await getDailyQuotaUsage(decodedToken.uid, dailyLinkQuota());
 
             res.status(200).json({
                 links: userLinks,
@@ -180,10 +155,12 @@ module.exports = async (req, res) => {
                 pageSize,
                 total,
                 totalPages: Math.max(1, Math.ceil(total / pageSize)),
+                accountTotalLinks: totals.totalLinks !== undefined ? totals.totalLinks : total,
                 accountTotalClicks: totals.totalClicks || 0,
                 accountTopClicks: totals.topClicks || 0,
                 clicksByDay,
-                traffic
+                traffic,
+                quota
             });
 
         } catch (error) {
@@ -200,20 +177,56 @@ module.exports = async (req, res) => {
                 return res.status(400).json({ error: 'shortCode is required' });
             }
 
-            const { originalUrl } = req.body || {};
-            if (!originalUrl || typeof originalUrl !== 'string') {
+            const body = req.body || {};
+            const hasUrl = Object.prototype.hasOwnProperty.call(body, 'originalUrl');
+            const hasExpiry = Object.prototype.hasOwnProperty.call(body, 'expiresIn');
+            const hasDisabled = Object.prototype.hasOwnProperty.call(body, 'disabled');
+
+            if (!hasUrl && !hasExpiry && !hasDisabled) {
                 return res.status(400).json({ error: 'originalUrl is required' });
             }
 
-            const trimmedUrl = originalUrl.trim();
-            let parsedUrl;
-            try {
-                parsedUrl = new URL(trimmedUrl);
-            } catch (error) {
-                return res.status(400).json({ error: 'Invalid URL format' });
+            const setFields = {};
+            const unsetFields = {};
+            const responseBody = { success: true };
+
+            if (hasUrl) {
+                const destination = parseDestination(body.originalUrl);
+                if (destination.error) {
+                    return res.status(400).json({ error: destination.error });
+                }
+                setFields.originalUrl = destination.url;
+                responseBody.originalUrl = destination.url;
             }
-            if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
-                return res.status(400).json({ error: 'Only http and https URLs are allowed.' });
+
+            if (hasExpiry) {
+                const rawExpiry = body.expiresIn;
+                if (rawExpiry === null || rawExpiry === '' || rawExpiry === 'never') {
+                    setFields.expiresAt = null;
+                    responseBody.expiresAt = null;
+                } else {
+                    const expiry = resolveExpiry(rawExpiry);
+                    if (expiry.error) {
+                        return res.status(400).json({ error: expiry.error });
+                    }
+                    setFields.expiresAt = expiry.expiresAt;
+                    responseBody.expiresAt = expiry.expiresAt;
+                }
+            }
+
+            if (hasDisabled) {
+                if (typeof body.disabled !== 'boolean') {
+                    return res.status(400).json({ error: 'disabled must be a boolean.' });
+                }
+                setFields.disabled = body.disabled;
+                if (body.disabled) {
+                    setFields.disabledAt = new Date();
+                    setFields.disabledBy = 'owner';
+                } else {
+                    unsetFields.disabledAt = 1;
+                    unsetFields.disabledBy = 1;
+                }
+                responseBody.disabled = body.disabled;
             }
 
             await connectToDatabase();
@@ -227,9 +240,21 @@ module.exports = async (req, res) => {
                 return res.status(403).json({ error: 'You do not have permission to edit this link.' });
             }
 
-            await Url.updateOne({ _id: url._id }, { $set: { originalUrl: trimmedUrl } });
+            // Owners can pause and resume their own links, but cannot override
+            // a link taken down by moderation.
+            if (hasDisabled && body.disabled === false && url.disabled && url.disabledBy && url.disabledBy !== 'owner') {
+                return res.status(403).json({ error: 'This link was disabled by moderation and cannot be re-enabled.' });
+            }
 
-            res.status(200).json({ success: true, shortCode: url.shortCode, originalUrl: trimmedUrl });
+            const update = {};
+            if (Object.keys(setFields).length) update.$set = setFields;
+            if (Object.keys(unsetFields).length) update.$unset = unsetFields;
+
+            await Url.updateOne({ _id: url._id }, update);
+
+            responseBody.shortCode = url.shortCode;
+            if (hasDisabled && body.disabled) responseBody.disabledBy = 'owner';
+            res.status(200).json(responseBody);
         } catch (error) {
             console.error('Update link error:', error);
             res.status(500).json({ error: 'An error occurred while updating the link.' });
