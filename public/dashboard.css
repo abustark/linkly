@@ -76,7 +76,8 @@ body {
     min-height: var(--tap);
 }
 .chip:hover { border-color: var(--brand); }
-.chip.active { background: linear-gradient(135deg, var(--brand), var(--brand-2)); color: #fff; border-color: transparent; }
+.chip.active { background: var(--brand); color: #fff; border-color: transparent; }
+[data-theme="dark"] .chip.active { background: #1d4ed8; }
 .toolbar-row { display: flex; gap: var(--s3); align-items: center; }
 .toolbar-row .btn { flex: 0 0 auto; gap: 7px; }
 .toolbar-row .btn svg { width: 15px; height: 15px; flex: none; }

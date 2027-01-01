@@ -7,11 +7,23 @@ This document tracks every commit following the `2.x` versioning schema:
 - **One version number per agent response / request batch** — not per issue, not per commit: a single owner request (even if it fixes many issues) consumes exactly ONE version number, multiple commits inside one response all take that same number (fold follow-up fixes into it — never burn a second number), and only a genuinely new owner request (a new response turn) advances the number.
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `2.2.9`** (current head is `2.2.8` — see below)
+> - **`main` → `2.2.10`** (current head is `2.2.9` — see below)
 
 ---
 
 ## Commit History
+
+### 2.2.9 - solid single-color buttons and cohesive hero typography
+
+- **Date**: 2027-01-01
+- **Why**: remove gradient fills from buttons and controls for a cleaner single-color look, and align the home hero spacing, weight, and dark-mode accent tone with the translucent glass theme.
+- **Changes**:
+  - `public/shared.css`: switched `.btn-primary`, `.toast-action-btn`, `.theme-switch input:checked + .slider`, `.avatar`, and `.logo` from linear gradients to solid `var(--brand)` (`#1d4ed8` in dark mode for strong contrast).
+  - `public/dashboard.css`: switched `.chip.active` to solid `var(--brand)` (`#1d4ed8` in dark mode).
+  - `public/404.html`: replaced linear gradients on the logo, `404` heading, and CTA button with solid `var(--brand)`.
+  - `public/home.css`: refined hero spacing below the floating topbar, tightened headline scale/tracking/line-height, softened dark-mode `.grad` accent to `#93c5fd`, and balanced the subtitle measure (`48ch`).
+  - Bumped `public/version.json` to `2.2.9` and `public/sw.js` to `VERSION = '2.2.9'` / `CACHE = 'linkly-v27'`.
+- **Verification**: CI verification runs on push (no local test/build run).
 
 ### 2.2.8 - Liquid Glass UI refresh, cleaner topbar navigation, and versioned update toast
 
