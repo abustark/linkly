@@ -2,7 +2,7 @@
    Scoped to <=760px so the single responsive page replaces both variants. */
 @media (max-width: 760px) {
     .topbar {
-        padding: calc(var(--s3) + env(safe-area-inset-top, 0px)) var(--s4) var(--s3);
+        padding: 8px 12px;
         gap: var(--s2);
     }
     .topbar-actions { flex-wrap: nowrap; }

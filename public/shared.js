@@ -32,14 +32,225 @@
         });
     }
 
-    let toastTimer = null;
-    function showToast(msg) {
-        const toast = document.getElementById("toast");
-        if (!toast) return;
-        toast.textContent = msg;
-        toast.classList.add("show");
-        if (toastTimer) clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => toast.classList.remove("show"), 1800);
+    const TOAST_ICONS = {
+        success: '<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"></path></svg>',
+        error: '<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.607a1 1 0 010-1.414z" clip-rule="evenodd"></path></svg>',
+        info: '<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a.75.75 0 000 1.5h.253a.25.25 0 01.244.304l-.459 2.066A1.75 1.75 0 0010.747 15H11a.75.75 0 000-1.5h-.253a.25.25 0 01-.244-.304l.459-2.066A1.75 1.75 0 009.253 9H9z" clip-rule="evenodd"></path></svg>'
+    };
+    const TOAST_LIMIT = 3;
+    const toastTimers = new WeakMap();
+
+    function ensureToastStack() {
+        let stack = document.getElementById("toast-stack");
+        if (!stack && document.body) {
+            stack = document.createElement("div");
+            stack.id = "toast-stack";
+            stack.setAttribute("aria-live", "polite");
+            document.body.appendChild(stack);
+        }
+        return stack;
+    }
+
+    function dismissToast(el) {
+        if (!el) return;
+        clearTimeout(toastTimers.get(el));
+        el.classList.add("toast-out");
+        setTimeout(function () { if (el.parentNode) el.remove(); }, 220);
+    }
+
+    function attachToastSwipe(el) {
+        let startX = null;
+        let dx = 0;
+        let startTime = 0;
+        const settle = function () {
+            startX = null;
+            el.style.transition = "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)";
+            if (Math.abs(dx) > 48 || (Math.abs(dx) > 20 && Date.now() - startTime < 180)) {
+                el.style.transform = `translateX(${dx > 0 ? 120 : -120}%)`;
+                dismissToast(el);
+            } else {
+                el.style.transform = "";
+            }
+            dx = 0;
+        };
+        el.addEventListener("pointerdown", function (e) {
+            if (e.pointerType === "mouse") return;
+            startX = e.clientX;
+            startTime = Date.now();
+            el.style.transition = "none";
+        });
+        el.addEventListener("pointermove", function (e) {
+            if (startX === null) return;
+            dx = e.clientX - startX;
+            el.style.transform = `translateX(${dx}px)`;
+        });
+        el.addEventListener("pointerup", settle);
+        el.addEventListener("pointercancel", settle);
+    }
+
+    function showToast(msg, type = "success", opts = {}) {
+        const stack = ensureToastStack();
+        if (!stack) return null;
+        const existing = stack.querySelectorAll(".linkly-toast:not(.toast-out)");
+        if (existing.length >= TOAST_LIMIT) {
+            dismissToast(existing[0]);
+        }
+        const el = document.createElement("div");
+        el.className = "linkly-toast";
+        el.setAttribute("role", "status");
+        const iconCls = type === "error" ? "err" : type === "info" ? "" : "ok";
+        el.innerHTML =
+            `<span class="toast-icon ${iconCls}">${TOAST_ICONS[type] || TOAST_ICONS.success}</span>` +
+            `<div class="toast-msg"></div>` +
+            `<button type="button" class="toast-close" aria-label="Dismiss notification">` +
+            `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>` +
+            `</button>`;
+        const msgEl = el.querySelector(".toast-msg");
+        msgEl.textContent = String(msg || "");
+        if (opts && opts.version) {
+            const badge = document.createElement("span");
+            badge.className = "toast-version";
+            badge.textContent = `v${String(opts.version).replace(/^v/i, "")}`;
+            msgEl.appendChild(badge);
+        }
+        const closeBtn = el.querySelector(".toast-close");
+        closeBtn.addEventListener("click", function () { dismissToast(el); });
+        if (opts && opts.actionLabel && typeof opts.onAction === "function") {
+            const actionBtn = document.createElement("button");
+            actionBtn.type = "button";
+            actionBtn.className = "toast-action-btn";
+            actionBtn.textContent = opts.actionLabel;
+            actionBtn.addEventListener("click", function () { opts.onAction(actionBtn); });
+            el.insertBefore(actionBtn, closeBtn);
+        }
+        attachToastSwipe(el);
+        stack.appendChild(el);
+        if (!opts || !opts.persistent) {
+            const duration = (opts && opts.duration) || 3200;
+            toastTimers.set(el, setTimeout(function () { dismissToast(el); }, duration));
+        }
+        return el;
+    }
+
+    function injectGlassChrome() {
+        if (!document.body) return;
+        if (!document.querySelector(".ambient-canvas")) {
+            const ambient = document.createElement("div");
+            ambient.className = "ambient-canvas";
+            ambient.setAttribute("aria-hidden", "true");
+            document.body.insertBefore(ambient, document.body.firstChild);
+        }
+        const topbar = document.querySelector(".topbar");
+        if (!topbar) return;
+        let veil = document.querySelector(".header-blur-veil");
+        if (!veil) {
+            veil = document.createElement("div");
+            veil.className = "header-blur-veil";
+            veil.setAttribute("aria-hidden", "true");
+            veil.innerHTML = '<div class="header-blur-step-1"></div><div class="header-blur-step-2"></div><div class="header-blur-tint"></div>';
+            document.body.insertBefore(veil, document.body.firstChild);
+        }
+        let glass = topbar.querySelector(".topbar-glass");
+        if (!glass) {
+            glass = document.createElement("div");
+            glass.className = "topbar-glass liquid-glass";
+            glass.setAttribute("aria-hidden", "true");
+            topbar.insertBefore(glass, topbar.firstChild);
+        }
+        const syncScroll = function () {
+            const scrolled = window.scrollY > 8 ? "true" : "false";
+            veil.setAttribute("data-scrolled", scrolled);
+            glass.setAttribute("data-scrolled", scrolled);
+        };
+        syncScroll();
+        window.addEventListener("scroll", syncScroll, { passive: true });
+    }
+
+    function readWorkerVersion(worker) {
+        return new Promise(function (resolve) {
+            if (!worker || typeof MessageChannel === "undefined") { resolve(""); return; }
+            const timer = setTimeout(function () { resolve(""); }, 1000);
+            try {
+                const channel = new MessageChannel();
+                channel.port1.onmessage = function (ev) {
+                    clearTimeout(timer);
+                    resolve((ev.data && ev.data.version) || "");
+                };
+                worker.postMessage({ type: "GET_VERSION" }, [channel.port2]);
+            } catch (e) {
+                clearTimeout(timer);
+                resolve("");
+            }
+        });
+    }
+
+    async function fetchLatestVersionString(waitingWorker) {
+        const workerVer = await readWorkerVersion(waitingWorker);
+        if (workerVer) return workerVer;
+        try {
+            const res = await fetch("/version.json?t=" + Date.now(), { cache: "no-store" });
+            if (res.ok) {
+                const data = await res.json();
+                if (data && data.version) return String(data.version);
+            }
+        } catch (e) {}
+        return "";
+    }
+
+    function registerServiceWorker() {
+        if (!("serviceWorker" in navigator) || location.protocol.indexOf("http") !== 0) return;
+        const hadController = !!navigator.serviceWorker.controller;
+        let reloadingForUpdate = false;
+        let updateToastShown = false;
+
+        const showUpdateToast = async function (waitingWorker) {
+            if (updateToastShown || !waitingWorker) return;
+            updateToastShown = true;
+            const version = await fetchLatestVersionString(waitingWorker);
+            const label = version
+                ? "New version available"
+                : "New version available";
+            const el = showToast(label, "info", {
+                version: version || "",
+                actionLabel: "Refresh",
+                persistent: true,
+                onAction: function (btn) {
+                    btn.disabled = true;
+                    btn.textContent = "Updating…";
+                    waitingWorker.postMessage({ type: "SKIP_WAITING" });
+                }
+            });
+            if (el) {
+                const keep = setInterval(function () {
+                    if (!document.contains(el)) { clearInterval(keep); return; }
+                    el.classList.remove("toast-out");
+                }, 3000);
+                setTimeout(function () { clearInterval(keep); }, 60000);
+            }
+        };
+
+        navigator.serviceWorker.addEventListener("controllerchange", function () {
+            if (!hadController || reloadingForUpdate) return;
+            reloadingForUpdate = true;
+            window.location.reload();
+        });
+
+        navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" })
+            .then(function (reg) {
+                if (reg.waiting && navigator.serviceWorker.controller) {
+                    showUpdateToast(reg.waiting);
+                }
+                reg.addEventListener("updatefound", function () {
+                    const installing = reg.installing;
+                    if (!installing) return;
+                    installing.addEventListener("statechange", function () {
+                        if (installing.state === "installed" && navigator.serviceWorker.controller) {
+                            showUpdateToast(installing);
+                        }
+                    });
+                });
+            })
+            .catch(function () { /* ignore */ });
     }
 
     function escapeHtml(value) {
@@ -444,12 +655,10 @@
 
     document.addEventListener("DOMContentLoaded", function () {
         initTheme();
+        injectGlassChrome();
         wireProfileMenu();
         wireHaptics();
         setYear();
-        // App-shell/offline support; a no-op where service workers aren't available.
-        if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
-            navigator.serviceWorker.register("/sw.js").catch(function () { /* ignore */ });
-        }
+        registerServiceWorker();
     });
 })();

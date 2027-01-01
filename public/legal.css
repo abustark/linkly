@@ -7,7 +7,7 @@ body {
     flex-direction: column;
     font-family: var(--font-body);
     color: var(--text);
-    background: radial-gradient(900px 480px at 50% -12%, var(--bg-2), transparent 70%), var(--bg);
+    background: var(--bg);
     -webkit-font-smoothing: antialiased;
 }
 

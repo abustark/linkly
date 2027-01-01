@@ -7,11 +7,23 @@ This document tracks every commit following the `2.x` versioning schema:
 - **One version number per agent response / request batch** — not per issue, not per commit: a single owner request (even if it fixes many issues) consumes exactly ONE version number, multiple commits inside one response all take that same number (fold follow-up fixes into it — never burn a second number), and only a genuinely new owner request (a new response turn) advances the number.
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `2.2.8`** (current head is `2.2.7` — see below)
+> - **`main` → `2.2.9`** (current head is `2.2.8` — see below)
 
 ---
 
 ## Commit History
+
+### 2.2.8 - Liquid Glass UI refresh, cleaner topbar navigation, and versioned update toast
+
+- **Date**: 2027-01-01
+- **Why**: modernize visual depth with translucent blur glass surfaces, unify topbar button placement and navigation across pages, and notify users cleanly when a new app version is ready.
+- **Changes**:
+  - `public/shared.css`: added fixed ambient radial-orb + dot-grid canvas (`.ambient-canvas`), two-tier progressive scroll-edge header blur veil (`.header-blur-veil`), `.liquid-glass` surface recipe (top-edge gleam, masked `conic-gradient` rim, caustic sheen, smoked obsidian dark mode), floating pill `.topbar` with sibling `.topbar-glass` layer, frosted modals/sheets/buttons/inputs, glass stacked toast system (`#toast-stack`, `.linkly-toast`, `.toast-version`, `.toast-action-btn`), and `@supports`, `prefers-reduced-transparency`, and `prefers-reduced-motion` fallbacks. Kept `.btn-google` design untouched.
+  - `public/shared.js`: auto-injects ambient canvas, progressive blur veil, and sibling `.topbar-glass` layer with passive scroll state; upgrades `showToast(msg, type, opts)` to the swipeable glass toast stack; replaces auto-`skipWaiting()` with a non-disruptive update toast showing the incoming version badge (`v2.2.8`) and a `Refresh` button.
+  - `public/sw.js` & `public/version.json`: added `version.json`, set `VERSION = '2.2.8'` and `CACHE = 'linkly-v26'`, added `SKIP_WAITING` and `GET_VERSION` message handlers, and removed automatic `skipWaiting()` during install.
+  - `public/home.css`, `public/dashboard.css`, `public/api.css`, `public/legal.css`, `public/mobile.css`: tuned cards, KPI tiles, tables, and mobile topbar padding to sit cleanly over the ambient canvas with concentric radii and `tabular-nums`.
+  - `public/index.html`, `public/dashboard.html`, `public/api.html`: aligned topbar navigation links (`nav-pill`) across pages (`Live demo`, `API docs`, `Home`, `Dashboard`, `API keys`).
+- **Verification**: CI verification runs on push (no local test/build run).
 
 ### 2.2.7 - adopt native FedCM bottom-sheet and in-browser Google sign-in prompts
 

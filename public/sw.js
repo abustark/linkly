@@ -1,6 +1,7 @@
-/* Linkly service worker — app-shell caching.
-   Bump CACHE to force a fresh cache after deploys. */
-const CACHE = 'linkly-v25';
+/* Linkly service worker — app-shell caching with non-disruptive updates.
+   Bump VERSION and CACHE together to trigger the in-app update toast. */
+const VERSION = '2.2.8';
+const CACHE = 'linkly-v26';
 const PRECACHE = [
     '/',
     '/dashboard.html',
@@ -16,6 +17,7 @@ const PRECACHE = [
     '/mobile.css',
     '/favicon.svg',
     '/manifest.json',
+    '/version.json',
     '/privacy.html',
     '/terms.html',
     '/api.html',
@@ -25,7 +27,7 @@ const PRECACHE = [
 
 self.addEventListener('install', (event) => {
     event.waitUntil(
-        caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting())
+        caches.open(CACHE).then((cache) => cache.addAll(PRECACHE))
     );
 });
 
@@ -37,16 +39,24 @@ self.addEventListener('activate', (event) => {
     );
 });
 
+self.addEventListener('message', (event) => {
+    const data = event.data || {};
+    if (data.type === 'SKIP_WAITING') {
+        self.skipWaiting();
+    } else if (data.type === 'GET_VERSION' && event.ports && event.ports[0]) {
+        event.ports[0].postMessage({ version: VERSION });
+    }
+});
+
 self.addEventListener('fetch', (event) => {
     const request = event.request;
     if (request.method !== 'GET') return;
     const url = new URL(request.url);
-    if (url.origin !== self.location.origin) return; // external: fonts, gstatic, GSI…
-    if (url.pathname.indexOf('/api/') === 0) return; // API always hits the network
+    if (url.origin !== self.location.origin) return;
+    if (url.pathname.indexOf('/api/') === 0) return;
+    if (url.pathname === '/version.json') return; // always fetch latest version string from network
 
     if (request.mode === 'navigate') {
-        // Network-first for pages with a cache fallback; never cache redirected
-        // responses so short-link hops (302 off-site) pass straight through.
         event.respondWith(
             fetch(request)
                 .then((response) => {
@@ -61,7 +71,6 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // Static assets: cache-first, refreshed in the background (stale-while-revalidate).
     event.respondWith(
         caches.match(request).then((hit) => {
             if (hit) {
