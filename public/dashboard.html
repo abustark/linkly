@@ -68,6 +68,9 @@
         <section class="panel">
             <div class="panel-head">
                 <div class="panel-head-left">
+                    <select id="workspaceSelect" class="ws-select" aria-label="Workspace" hidden>
+                        <option value="">Personal</option>
+                    </select>
                     <span id="quotaPill" class="quota-pill" hidden></span>
                 </div>
                 <div class="panel-head-actions">
@@ -76,17 +79,36 @@
                 </div>
             </div>
             <div class="controls">
-                <input id="searchInput" class="search" placeholder="Search by URL or short code" aria-label="Search links">
+                <input id="searchInput" class="search" placeholder="Search by URL, code, or note (/)" aria-label="Search links">
                 <div class="toolbar-row">
                     <div class="chips">
                         <button class="chip active" data-filter="all" type="button">All</button>
                         <button class="chip" data-filter="7d" type="button">7d</button>
                         <button class="chip" data-filter="30d" type="button">30d</button>
                     </div>
+                    <select id="sortSelect" class="sort-select" aria-label="Sort links">
+                        <option value="newest">Newest</option>
+                        <option value="oldest">Oldest</option>
+                        <option value="clicks_desc">Most clicks</option>
+                        <option value="clicks_asc">Fewest clicks</option>
+                        <option value="expiring">Expiring soon</option>
+                    </select>
                     <div class="toolbar-actions">
                         <button id="refreshBtn" class="btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>Refresh</button>
                         <button id="exportBtn" class="btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="3" y2="15"/></svg>Export CSV</button>
                     </div>
+                </div>
+            </div>
+            <div id="tagChips" class="tag-chips" hidden></div>
+            <div id="bulkBar" class="bulk-bar" hidden>
+                <span id="bulkCount">0 selected</span>
+                <div class="bulk-actions">
+                    <button id="bulkPauseBtn" class="btn tiny" type="button">Pause</button>
+                    <button id="bulkResumeBtn" class="btn tiny" type="button">Resume</button>
+                    <button id="bulkTagBtn" class="btn tiny" type="button">Tag</button>
+                    <button id="bulkExportBtn" class="btn tiny" type="button">Export</button>
+                    <button id="bulkDeleteBtn" class="btn tiny btn-danger" type="button">Delete</button>
+                    <button id="bulkClearBtn" class="btn tiny" type="button">Clear</button>
                 </div>
             </div>
             <div id="statusRow" class="status" role="status" aria-live="polite">Loading links…</div>
@@ -97,6 +119,7 @@
                 <table>
                     <thead>
                         <tr>
+                            <th class="check-col"><input id="selectAllCheck" class="row-check" type="checkbox" aria-label="Select all visible links"></th>
                             <th>Short URL</th>
                             <th>Original URL</th>
                             <th>Clicks</th>
@@ -181,7 +204,11 @@
             <button id="closeModalBtn" class="qr-close" type="button" aria-label="Close QR code">&times;</button>
             <div class="qr-title" id="qrTitle">QR Code</div>
             <div id="qrcode-container"></div>
-            <button id="qrDownload" class="btn btn-primary qr-download" type="button">Download PNG</button>
+            <div id="qrCaption" class="qr-caption"></div>
+            <div class="modal-actions" style="margin-top: var(--s3);">
+                <button id="qrCopyImage" class="btn tiny" type="button">Copy image</button>
+                <button id="qrDownload" class="btn tiny btn-primary" type="button">Download PNG</button>
+            </div>
         </div>
     </div>
 
@@ -197,29 +224,95 @@
     </div>
 
     <div id="editModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="editTitle">
-        <div class="modal-box">
+        <div class="modal-box modal-wide">
             <div class="modal-title" id="editTitle">Edit link</div>
             <p class="modal-text" id="editShort"></p>
             <label class="field-label" for="editUrl">Destination URL</label>
             <input id="editUrl" class="input" type="url" inputmode="url" autocomplete="url" spellcheck="false">
-            <div class="modal-field">
-                <label class="field-label" for="editExpiry">Expiration</label>
-                <select id="editExpiry" class="input">
-                    <option value="__keep__">Keep current</option>
-                    <option value="never">Never expires</option>
-                    <option value="1d">24 hours from now</option>
-                    <option value="7d">7 days from now</option>
-                    <option value="30d">30 days from now</option>
-                </select>
-                <p class="modal-hint" id="editExpiryHint"></p>
+            <div class="modal-grid-2 modal-field">
+                <div>
+                    <label class="field-label" for="editExpiry">Expiration</label>
+                    <select id="editExpiry" class="input">
+                        <option value="__keep__">Keep current</option>
+                        <option value="never">Never expires</option>
+                        <option value="1d">24 hours from now</option>
+                        <option value="7d">7 days from now</option>
+                        <option value="30d">30 days from now</option>
+                    </select>
+                    <p class="modal-hint" id="editExpiryHint"></p>
+                </div>
+                <div>
+                    <label class="field-label" for="editMaxClicks">Max clicks (blank = unlimited)</label>
+                    <input id="editMaxClicks" class="input" type="number" min="1" placeholder="Unlimited">
+                </div>
             </div>
-            <label class="modal-check" id="editPausedLabel" for="editPaused">
-                <input id="editPaused" type="checkbox">
-                <span>Pause link (returns 410 until resumed)</span>
+            <div class="modal-grid-2 modal-field">
+                <div>
+                    <label class="field-label" for="editTags">Tags (comma-separated)</label>
+                    <input id="editTags" class="input" type="text" placeholder="launch, social">
+                </div>
+                <div>
+                    <label class="field-label" for="editNote">Note</label>
+                    <input id="editNote" class="input" type="text" maxlength="280" placeholder="Optional description">
+                </div>
+            </div>
+            <div class="modal-grid-2">
+                <label class="modal-check" id="editPausedLabel" for="editPaused">
+                    <input id="editPaused" type="checkbox">
+                    <span>Pause link (410)</span>
+                </label>
+                <label class="modal-check" for="editPinned">
+                    <input id="editPinned" type="checkbox">
+                    <span>Pin to top</span>
+                </label>
+            </div>
+            <label class="modal-check" for="editForwardUtm">
+                <input id="editForwardUtm" type="checkbox">
+                <span>Forward incoming UTM parameters to destination</span>
             </label>
             <p class="modal-hint" id="editPausedHint" hidden></p>
+            <details class="modal-details">
+                <summary>Security, scheduling, previews, routing &amp; A/B testing</summary>
+                <div class="modal-grid-2 modal-field">
+                    <div>
+                        <label class="field-label" for="editStartsAt">Starts at (UTC)</label>
+                        <input id="editStartsAt" class="input" type="datetime-local">
+                    </div>
+                    <div>
+                        <label class="field-label" for="editPassword">Password (set/replace)</label>
+                        <input id="editPassword" class="input" type="password" placeholder="Leave blank to keep">
+                    </div>
+                </div>
+                <label class="modal-check" for="editClearPassword" style="margin-top: var(--s2);">
+                    <input id="editClearPassword" type="checkbox">
+                    <span>Remove existing password</span>
+                </label>
+                <div class="modal-field">
+                    <label class="field-label" for="editOgTitle">Custom preview title (Open Graph)</label>
+                    <input id="editOgTitle" class="input" type="text" maxlength="120" placeholder="Shown on X, Discord, WhatsApp">
+                </div>
+                <div class="modal-field">
+                    <label class="field-label" for="editOgDesc">Custom preview description</label>
+                    <input id="editOgDesc" class="input" type="text" maxlength="240">
+                </div>
+                <div class="modal-field">
+                    <label class="field-label" for="editOgImage">Custom preview image URL</label>
+                    <input id="editOgImage" class="input" type="url" placeholder="https://example.com/preview.png">
+                </div>
+                <div class="modal-field">
+                    <label class="field-label">Smart routing rules (device / OS / country)</label>
+                    <div id="editRulesList"></div>
+                    <button id="editAddRule" class="btn tiny" type="button" style="margin-top:6px;">+ Add rule</button>
+                </div>
+                <div class="modal-field">
+                    <label class="field-label">A/B destination variants (weighted split)</label>
+                    <div id="editVariantsList"></div>
+                    <button id="editAddVariant" class="btn tiny" type="button" style="margin-top:6px;">+ Add variant</button>
+                </div>
+            </details>
             <p class="modal-error" id="editError" role="alert" hidden></p>
             <div class="modal-actions" style="margin-top: var(--s4);">
+                <button id="editClone" class="btn tiny" type="button">Clone</button>
                 <button id="editCancel" class="btn tiny" type="button">Cancel</button>
                 <button id="editSave" class="btn tiny btn-primary" type="button">Save</button>
             </div>
@@ -227,27 +320,68 @@
     </div>
 
     <div id="newLinkModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="newLinkTitle">
-        <div class="modal-box">
-            <div class="modal-title" id="newLinkTitle">Create a short link</div>
-            <p class="modal-text">Shorten a URL without leaving your dashboard.</p>
+        <div class="modal-box modal-wide">
+            <div class="modal-title" id="newLinkTitle">Create short links</div>
+            <div class="modal-tabs" role="tablist">
+                <button class="modal-tab active" data-new-tab="single" type="button">Single link</button>
+                <button class="modal-tab" data-new-tab="bulk" type="button">Bulk import</button>
+            </div>
             <form id="newLinkForm">
                 <div class="modal-field" style="margin-top: 0;">
                     <label class="field-label" for="newLinkUrl">Long URL</label>
-                    <input id="newLinkUrl" class="input" type="url" inputmode="url" autocomplete="url" placeholder="https://example.com/very/long/path" required>
+                    <div class="modal-input-wrap">
+                        <input id="newLinkUrl" class="input" type="url" inputmode="url" autocomplete="url" placeholder="https://example.com/very/long/path" required>
+                        <button id="newLinkPaste" class="modal-paste-btn" type="button">Paste</button>
+                    </div>
                 </div>
-                <div class="modal-field">
-                    <label class="field-label" for="newLinkAlias">Custom alias (optional)</label>
-                    <input id="newLinkAlias" class="input" type="text" autocomplete="off" spellcheck="false" placeholder="my-campaign">
+                <div class="modal-grid-2 modal-field">
+                    <div>
+                        <label class="field-label" for="newLinkAlias">Custom alias (optional)</label>
+                        <input id="newLinkAlias" class="input" type="text" autocomplete="off" spellcheck="false" placeholder="my-campaign">
+                    </div>
+                    <div>
+                        <label class="field-label" for="newLinkExpiry">Expires (optional)</label>
+                        <select id="newLinkExpiry" class="input">
+                            <option value="">Never</option>
+                            <option value="1d">24 hours</option>
+                            <option value="7d">7 days</option>
+                            <option value="30d">30 days</option>
+                        </select>
+                    </div>
                 </div>
-                <div class="modal-field">
-                    <label class="field-label" for="newLinkExpiry">Expires (optional)</label>
-                    <select id="newLinkExpiry" class="input">
-                        <option value="">Never</option>
-                        <option value="1d">24 hours</option>
-                        <option value="7d">7 days</option>
-                        <option value="30d">30 days</option>
-                    </select>
+                <div class="modal-grid-2 modal-field">
+                    <div>
+                        <label class="field-label" for="newLinkTags">Tags (comma-separated)</label>
+                        <input id="newLinkTags" class="input" type="text" placeholder="launch, email">
+                    </div>
+                    <div>
+                        <label class="field-label" for="newLinkNote">Note (optional)</label>
+                        <input id="newLinkNote" class="input" type="text" maxlength="280" placeholder="Campaign context">
+                    </div>
                 </div>
+                <details class="modal-details">
+                    <summary>UTM builder &amp; advanced options</summary>
+                    <div class="modal-grid-2 modal-field">
+                        <input id="newUtmSource" class="input" type="text" placeholder="utm_source">
+                        <input id="newUtmMedium" class="input" type="text" placeholder="utm_medium">
+                    </div>
+                    <div class="modal-grid-2 modal-field">
+                        <input id="newUtmCampaign" class="input" type="text" placeholder="utm_campaign">
+                        <input id="newLinkMaxClicks" class="input" type="number" min="1" placeholder="Max clicks">
+                    </div>
+                    <div class="modal-grid-2 modal-field">
+                        <input id="newLinkStartsAt" class="input" type="datetime-local" aria-label="Starts at">
+                        <input id="newLinkPassword" class="input" type="password" placeholder="Optional password">
+                    </div>
+                    <label class="modal-check" for="newLinkForwardUtm" style="margin-top: var(--s2);">
+                        <input id="newLinkForwardUtm" type="checkbox">
+                        <span>Forward incoming UTM parameters on redirect</span>
+                    </label>
+                    <label class="modal-check" for="newLinkPinned" style="margin-top: var(--s2);">
+                        <input id="newLinkPinned" type="checkbox">
+                        <span>Pin this link to the top</span>
+                    </label>
+                </details>
                 <p class="modal-error" id="newLinkError" role="alert" hidden></p>
                 <div id="newLinkResult" class="new-link-result" hidden>
                     <div class="new-link-result-head">Short URL created</div>
@@ -262,6 +396,19 @@
                     <button id="newLinkSubmit" class="btn tiny btn-primary" type="submit">Create link</button>
                 </div>
             </form>
+            <div id="bulkImportPanel" hidden>
+                <p class="modal-text" style="margin-bottom: var(--s2);">Paste up to 25 URLs (one per line) or upload a CSV/TXT file.</p>
+                <textarea id="bulkUrlsInput" class="input modal-textarea" placeholder="https://example.com/one&#10;https://example.com/two"></textarea>
+                <div class="modal-field">
+                    <input id="bulkFileInput" type="file" accept=".csv,.txt">
+                </div>
+                <p id="bulkImportStatus" class="modal-hint"></p>
+                <p class="modal-error" id="bulkImportError" role="alert" hidden></p>
+                <div class="modal-actions" style="margin-top: var(--s4);">
+                    <button id="bulkImportClose" class="btn tiny" type="button">Close</button>
+                    <button id="bulkImportRun" class="btn tiny btn-primary" type="button">Shorten batch</button>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -322,9 +469,16 @@
                         </div>
                     </div>
                 </div>
+                <div id="statsVariantsWrap" class="modal-field" hidden>
+                    <div class="traffic-label">A/B variants</div>
+                    <div id="statsVariantsList" class="variant-list"></div>
+                </div>
             </div>
-            <div class="modal-actions" style="margin-top: var(--s4);">
-                <button id="statsCopyBtn" class="btn tiny" type="button">Copy link</button>
+            <div class="modal-actions" style="margin-top: var(--s4); flex-wrap: wrap;">
+                <a id="statsPreviewBtn" class="btn tiny" href="#" target="_blank" rel="noopener noreferrer">Preview</a>
+                <button id="statsExportCsvBtn" class="btn tiny" type="button">CSV</button>
+                <button id="statsExportJsonBtn" class="btn tiny" type="button">JSON</button>
+                <button id="statsCopyBtn" class="btn tiny" type="button">Copy</button>
                 <button id="statsQrBtn" class="btn tiny" type="button">QR</button>
                 <button id="statsClose" class="btn tiny btn-primary" type="button">Close</button>
             </div>
@@ -354,6 +508,11 @@
                 <input id="apiKeyName" class="input" type="text" maxlength="60" autocomplete="off" placeholder="Key name (e.g. CLI, CI)" aria-label="API key name">
                 <button id="apiKeyCreate" class="btn btn-primary" type="button">Create key</button>
             </div>
+            <div class="scope-row" aria-label="API key scopes">
+                <label><input class="api-scope" type="checkbox" value="links:read" checked> links:read</label>
+                <label><input class="api-scope" type="checkbox" value="links:write" checked> links:write</label>
+                <label><input class="api-scope" type="checkbox" value="stats:read" checked> stats:read</label>
+            </div>
             <div id="apiKeyNew" class="api-key-new" hidden>
                 <div class="api-key-new-title">Copy this key now — it won't be shown again</div>
                 <div class="api-key-value-row">
@@ -364,6 +523,95 @@
             <p class="modal-error" id="apiKeyError" role="alert" hidden></p>
             <div class="modal-actions" style="margin-top: var(--s4);">
                 <button id="apiClose" class="btn tiny" type="button">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="bioModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="bioTitle">
+        <div class="modal-box modal-wide">
+            <div class="modal-title" id="bioTitle">Bio page</div>
+            <p class="modal-text">Publish a public link-in-bio page at <code>/u/your-handle</code>.</p>
+            <div class="modal-grid-2">
+                <div><label class="field-label" for="bioHandle">Handle</label><input id="bioHandle" class="input" placeholder="yourname"></div>
+                <div><label class="field-label" for="bioDisplayName">Display name</label><input id="bioDisplayName" class="input" placeholder="Your Name"></div>
+            </div>
+            <div class="modal-field"><label class="field-label" for="bioText">Bio</label><textarea id="bioText" class="input modal-textarea" maxlength="240"></textarea></div>
+            <div class="modal-grid-2 modal-field">
+                <div><label class="field-label" for="bioAvatar">Avatar URL</label><input id="bioAvatar" class="input" type="url" placeholder="https://..."></div>
+                <div><label class="field-label" for="bioTheme">Theme</label><select id="bioTheme" class="input"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
+            </div>
+            <div class="modal-field"><label class="field-label" for="bioLinks">Short codes (comma-separated, blank = auto)</label><input id="bioLinks" class="input" placeholder="launch, docs-v2"></div>
+            <div class="modal-grid-2">
+                <label class="modal-check" for="bioPinnedOnly"><input id="bioPinnedOnly" type="checkbox"><span>Pinned links only</span></label>
+                <label class="modal-check" for="bioPublished"><input id="bioPublished" type="checkbox" checked><span>Published</span></label>
+            </div>
+            <p class="modal-error" id="bioError" role="alert" hidden></p>
+            <div class="modal-actions" style="margin-top: var(--s4);">
+                <a id="bioPreviewLink" class="btn tiny" href="#" target="_blank" rel="noopener noreferrer" hidden>Open page</a>
+                <button id="bioClose" class="btn tiny" type="button">Close</button>
+                <button id="bioSave" class="btn tiny btn-primary" type="button">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="webhooksModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="whTitle">
+        <div class="modal-box modal-wide">
+            <div class="modal-title" id="whTitle">Webhooks</div>
+            <p class="modal-text">Receive HMAC-SHA256 signed POST events for link milestones and lifecycle updates.</p>
+            <div id="whList" class="mgmt-list"></div>
+            <div class="modal-grid-2">
+                <input id="whUrl" class="input" type="url" placeholder="https://example.com/webhook">
+                <input id="whLabel" class="input" type="text" placeholder="Label (optional)">
+            </div>
+            <div class="scope-row">
+                <label><input class="wh-event" type="checkbox" value="link.created" checked> link.created</label>
+                <label><input class="wh-event" type="checkbox" value="link.milestone" checked> link.milestone</label>
+                <label><input class="wh-event" type="checkbox" value="link.expired" checked> link.expired</label>
+            </div>
+            <div id="whSecretBox" class="api-key-new" hidden>
+                <div class="api-key-new-title">Signing secret (shown once)</div>
+                <div class="api-key-value-row"><code id="whSecretVal"></code><button id="whSecretCopy" class="btn tiny" type="button">Copy</button></div>
+            </div>
+            <p class="modal-error" id="whError" role="alert" hidden></p>
+            <div class="modal-actions" style="margin-top: var(--s4);">
+                <button id="whClose" class="btn tiny" type="button">Close</button>
+                <button id="whCreate" class="btn tiny btn-primary" type="button">Add webhook</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="domainsModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="domTitle">
+        <div class="modal-box modal-wide">
+            <div class="modal-title" id="domTitle">Custom domains</div>
+            <p class="modal-text">Add your own domain and verify DNS ownership with a TXT record.</p>
+            <div id="domList" class="mgmt-list"></div>
+            <div class="api-key-create">
+                <input id="domInput" class="input" type="text" placeholder="go.example.com">
+                <button id="domAdd" class="btn btn-primary" type="button">Add domain</button>
+            </div>
+            <p class="modal-error" id="domError" role="alert" hidden></p>
+            <div class="modal-actions" style="margin-top: var(--s4);">
+                <button id="domClose" class="btn tiny" type="button">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="workspacesModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="wsTitle">
+        <div class="modal-box modal-wide">
+            <div class="modal-title" id="wsTitle">Workspaces</div>
+            <p class="modal-text">Collaborate on shared links and analytics with owner, editor, and viewer roles.</p>
+            <div id="wsList" class="mgmt-list"></div>
+            <div class="api-key-create">
+                <input id="wsName" class="input" type="text" placeholder="New workspace name">
+                <button id="wsCreate" class="btn btn-primary" type="button">Create</button>
+            </div>
+            <div class="api-key-create" style="margin-top: var(--s2);">
+                <input id="wsJoinToken" class="input" type="text" placeholder="Paste invite token (ws_...)">
+                <button id="wsJoin" class="btn" type="button">Join</button>
+            </div>
+            <p class="modal-error" id="wsError" role="alert" hidden></p>
+            <div class="modal-actions" style="margin-top: var(--s4);">
+                <button id="wsClose" class="btn tiny" type="button">Close</button>
             </div>
         </div>
     </div>
@@ -410,6 +658,18 @@
             <button class="sheet-item" id="sheetApiKeys" type="button" hidden>
                 <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="16.5" r="3.5"/><path d="m10.2 13.8 9.3-9.3"/><path d="m15.5 8.5 2.5 2.5"/><path d="m18 6 2.5 2.5"/></svg></span> API keys
             </button>
+            <button class="sheet-item" id="sheetBio" type="button" hidden>
+                <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg></span> Bio page
+            </button>
+            <button class="sheet-item" id="sheetWebhooks" type="button" hidden>
+                <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 16.98h-5.99c-1.1 0-1.95.94-2.48 1.9A4 4 0 0 1 2 17c.01-.7.2-1.4.57-2"/><path d="m6 17 3.13-5.78c.53-.97.1-2.18-.5-3.1a4 4 0 1 1 6.89-4.06"/><path d="m12 6 3.13 5.73C15.66 12.7 16.9 13 18 13a4 4 0 0 1 0 8"/></svg></span> Webhooks
+            </button>
+            <button class="sheet-item" id="sheetDomains" type="button" hidden>
+                <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8"/><path d="M3.6 15h16.8"/><path d="M12 3a13 13 0 0 1 0 18"/><path d="M12 3a13 13 0 0 0 0 18"/></svg></span> Domains
+            </button>
+            <button class="sheet-item" id="sheetWorkspaces" type="button" hidden>
+                <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span> Workspaces
+            </button>
             <a class="sheet-item" href="/api.html">
                 <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3h7v7"/><path d="M21 3 10 14"/><path d="M19 14v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h6"/></svg></span> API docs
             </a>
@@ -426,6 +686,7 @@
     <script src="/shared.js"></script>
     <script type="module">
         const auth = window.LinklyFirebase.auth;
+        const extras = await import("/dashboard-extras.js");
         const DEMO_MODE = new URLSearchParams(window.location.search).get("demo") === "1";
         const demoMod = DEMO_MODE ? await import("/demo-data.js") : null;
         const demoData = demoMod ? demoMod.DEMO : null;
@@ -538,6 +799,11 @@
 
         let allLinks = [];
         let currentFilter = "all";
+        let currentSort = "newest";
+        let currentTag = "";
+        let currentWorkspaceId = "";
+        let selectedCodes = new Set();
+        let lastStatsPayload = null;
         let currentPage = 1;
         let totalPages = 1;
         let accountTotal = 0;
@@ -546,12 +812,54 @@
         let accountUniqueVisitors = 0;
         let searchTimer = null;
         const authGate = document.getElementById("authGate");
+        const workspaceSelect = document.getElementById("workspaceSelect");
+        const sortSelect = document.getElementById("sortSelect");
+        const tagChips = document.getElementById("tagChips");
+        const bulkBar = document.getElementById("bulkBar");
+        const bulkCount = document.getElementById("bulkCount");
+        const selectAllCheck = document.getElementById("selectAllCheck");
+        const qrCaption = document.getElementById("qrCaption");
+        const statsPreviewBtn = document.getElementById("statsPreviewBtn");
+        const statsVariantsWrap = document.getElementById("statsVariantsWrap");
+        const statsVariantsList = document.getElementById("statsVariantsList");
+        const editMaxClicks = document.getElementById("editMaxClicks");
+        const editTags = document.getElementById("editTags");
+        const editNote = document.getElementById("editNote");
+        const editPinned = document.getElementById("editPinned");
+        const editForwardUtm = document.getElementById("editForwardUtm");
+        const editStartsAt = document.getElementById("editStartsAt");
+        const editPassword = document.getElementById("editPassword");
+        const editClearPassword = document.getElementById("editClearPassword");
+        const editOgTitle = document.getElementById("editOgTitle");
+        const editOgDesc = document.getElementById("editOgDesc");
+        const editOgImage = document.getElementById("editOgImage");
+        const editRulesList = document.getElementById("editRulesList");
+        const editVariantsList = document.getElementById("editVariantsList");
+        const newLinkTags = document.getElementById("newLinkTags");
+        const newLinkNote = document.getElementById("newLinkNote");
+        const newUtmSource = document.getElementById("newUtmSource");
+        const newUtmMedium = document.getElementById("newUtmMedium");
+        const newUtmCampaign = document.getElementById("newUtmCampaign");
+        const newLinkMaxClicks = document.getElementById("newLinkMaxClicks");
+        const newLinkStartsAt = document.getElementById("newLinkStartsAt");
+        const newLinkPassword = document.getElementById("newLinkPassword");
+        const newLinkForwardUtm = document.getElementById("newLinkForwardUtm");
+        const newLinkPinned = document.getElementById("newLinkPinned");
+        const bulkImportPanel = document.getElementById("bulkImportPanel");
+        const bulkUrlsInput = document.getElementById("bulkUrlsInput");
+        const bulkFileInput = document.getElementById("bulkFileInput");
+        const bulkImportStatus = document.getElementById("bulkImportStatus");
+        const bulkImportError = document.getElementById("bulkImportError");
+        const bulkImportRun = document.getElementById("bulkImportRun");
 
         function readStateFromUrl() {
             const params = new URLSearchParams(window.location.search);
             searchInput.value = params.get("q") || "";
             const range = params.get("range");
             currentFilter = (range === "7d" || range === "30d") ? range : "all";
+            currentSort = params.get("sort") || "newest";
+            sortSelect.value = currentSort;
+            currentTag = params.get("tag") || "";
             chips.forEach((c) => c.classList.toggle("active", c.dataset.filter === currentFilter));
             const page = parseInt(params.get("page"), 10);
             return page > 0 ? page : 1;
@@ -563,6 +871,8 @@
             const q = searchInput.value.trim();
             if (q) params.set("q", q);
             if (currentFilter !== "all") params.set("range", currentFilter);
+            if (currentSort !== "newest") params.set("sort", currentSort);
+            if (currentTag) params.set("tag", currentTag);
             const page = pageOverride || currentPage;
             if (page > 1) params.set("page", String(page));
             const qs = params.toString();
@@ -582,16 +892,47 @@
             return !!l.disabled && !!l.disabledBy && l.disabledBy !== "owner";
         }
         function expiryNote(l) {
+            const badges = [];
+            if (l.pinned) badges.push('<span class="exp-badge exp-pin">pinned</span>');
+            if (l.hasPassword) badges.push('<span class="exp-badge exp-lock">locked</span>');
             if (l.disabled) {
                 if (isModerationLocked(l)) {
-                    return ' <span class="exp-badge" title="Disabled by moderation">disabled</span>';
+                    badges.push('<span class="exp-badge" title="Disabled by moderation">disabled</span>');
+                } else {
+                    badges.push('<span class="exp-badge exp-paused" title="Paused by you">paused</span>');
                 }
-                return ' <span class="exp-badge exp-paused" title="Paused by you">paused</span>';
+            } else if (l.startsAt && new Date(l.startsAt).getTime() > Date.now()) {
+                badges.push(`<span class="exp-note">scheduled ${formatDate(l.startsAt)}</span>`);
+            } else if (l.expiresAt) {
+                const when = formatDate(l.expiresAt);
+                if (isExpired(l)) badges.push(`<span class="exp-badge" title="Expired ${when}">expired</span>`);
+                else badges.push(`<span class="exp-note" title="Expires ${when}">&middot; expires ${when}</span>`);
             }
-            if (!l.expiresAt) return "";
-            const when = formatDate(l.expiresAt);
-            if (isExpired(l)) return ` <span class="exp-badge" title="Expired ${when}">expired</span>`;
-            return ` <span class="exp-note" title="Expires ${when}">&middot; expires ${when}</span>`;
+            if (l.maxClicks) {
+                badges.push(`<span class="exp-note">${l.clickCount || 0}/${l.maxClicks} max</span>`);
+            }
+            return badges.length ? " " + badges.join(" ") : "";
+        }
+        function renderTagStrip(l) {
+            if (!Array.isArray(l.tags) || !l.tags.length) return "";
+            const esc = L.escapeHtml;
+            return `<div class="link-tags">${l.tags.map((t) => `<span class="link-tag">#${esc(t)}</span>`).join("")}</div>`;
+        }
+        function renderTagFilterChips(tags) {
+            const list = Array.isArray(tags) ? tags : [];
+            if (!list.length) { tagChips.hidden = true; tagChips.innerHTML = ""; return; }
+            const esc = L.escapeHtml;
+            tagChips.innerHTML = `<button class="tag-chip${currentTag ? "" : " active"}" data-tag="" type="button">All tags</button>` +
+                list.map((t) => `<button class="tag-chip${currentTag === t ? " active" : ""}" data-tag="${esc(t)}" type="button">#${esc(t)}</button>`).join("");
+            tagChips.hidden = false;
+        }
+        function updateBulkBar() {
+            const n = selectedCodes.size;
+            bulkBar.hidden = n === 0;
+            bulkCount.textContent = `${n} selected`;
+            if (selectAllCheck) {
+                selectAllCheck.checked = allLinks.length > 0 && allLinks.every((l) => selectedCodes.has(l.shortCode));
+            }
         }
         function renderQuota(quota) {
             if (!quota || !quota.limit || quota.limit <= 0) {
@@ -833,14 +1174,23 @@
             const cutoff = currentFilter === "7d"
                 ? Date.now() - 7 * 86400000
                 : currentFilter === "30d" ? Date.now() - 30 * 86400000 : 0;
-            return demoData.links
-                .filter((l) => {
-                    if (cutoff && new Date(l.createdAt).getTime() < cutoff) return false;
-                    if (!q) return true;
-                    return String(l.originalUrl).toLowerCase().includes(q)
-                        || String(l.shortCode).toLowerCase().includes(q);
-                })
-                .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+            const rows = demoData.links.filter((l) => {
+                if (cutoff && new Date(l.createdAt).getTime() < cutoff) return false;
+                if (currentTag && !(Array.isArray(l.tags) && l.tags.includes(currentTag))) return false;
+                if (!q) return true;
+                return String(l.originalUrl).toLowerCase().includes(q)
+                    || String(l.shortCode).toLowerCase().includes(q)
+                    || String(l.note || "").toLowerCase().includes(q);
+            });
+            rows.sort((a, b) => {
+                if (!!b.pinned !== !!a.pinned) return b.pinned ? 1 : -1;
+                if (currentSort === "oldest") return new Date(a.createdAt) - new Date(b.createdAt);
+                if (currentSort === "clicks_desc") return (b.clickCount || 0) - (a.clickCount || 0);
+                if (currentSort === "clicks_asc") return (a.clickCount || 0) - (b.clickCount || 0);
+                if (currentSort === "expiring") return (a.expiresAt ? new Date(a.expiresAt).getTime() : Infinity) - (b.expiresAt ? new Date(b.expiresAt).getTime() : Infinity);
+                return new Date(b.createdAt) - new Date(a.createdAt);
+            });
+            return rows;
         }
 
         function renderDemoPage(page = 1) {
@@ -857,6 +1207,8 @@
             accountClicksByDay = demoData.clicksByDay;
             renderAll(allLinks);
             renderTraffic(demoData.traffic);
+            const demoTags = [...new Set(demoData.links.flatMap((l) => l.tags || []))];
+            renderTagFilterChips(demoTags);
             statusRow.textContent = `Demo workspace · showing ${allLinks.length} of ${filtered.length} matching links`;
             pageInfo.textContent = `Page ${currentPage} of ${totalPages}`;
             prevPage.disabled = currentPage <= 1;
@@ -896,7 +1248,8 @@
         function renderRows(links) {
             linksTbody.innerHTML = "";
             if (!links.length) {
-                linksTbody.innerHTML = '<tr><td colspan="5" class="empty">No links found. Create one from the home page.</td></tr>';
+                linksTbody.innerHTML = '<tr><td colspan="6" class="empty">No links found. Create one using + New link.</td></tr>';
+                updateBulkBar();
                 return;
             }
             const esc = L.escapeHtml;
@@ -905,10 +1258,12 @@
                 const orig = esc(l.originalUrl);
                 const origPretty = esc(prettyUrl(l.originalUrl));
                 const code = esc(l.shortCode);
+                const checked = selectedCodes.has(l.shortCode) ? " checked" : "";
                 const tr = document.createElement("tr");
                 tr.innerHTML = `
-                    <td><a class="s" href="${short}" target="_blank" rel="noopener noreferrer">${short}</a></td>
-                    <td><span class="o" role="button" tabindex="0" title="Click to copy\u000d\u000a${orig}" data-copy="${orig}">${origPretty}</span></td>
+                    <td class="check-col"><input class="row-check link-select" type="checkbox" data-code="${code}" aria-label="Select /${code}"${checked}></td>
+                    <td><a class="s" href="${short}" target="_blank" rel="noopener noreferrer">${short}</a>${renderTagStrip(l)}</td>
+                    <td><span class="o" role="button" tabindex="0" title="Click to copy\u000d\u000a${orig}${l.note ? "\u000d\u000a" + esc(l.note) : ""}" data-copy="${orig}">${origPretty}</span></td>
                     <td><span class="clicks-pill">${l.clickCount || 0}</span></td>
                     <td class="date" title="${formatDate(l.createdAt)}">${relDate(l.createdAt)}${expiryNote(l)}</td>
                     <td class="actions-col">
@@ -923,6 +1278,7 @@
                 `;
                 linksTbody.appendChild(tr);
             });
+            updateBulkBar();
         }
 
         function renderCards(links) {
@@ -939,10 +1295,15 @@
                 const code = esc(l.shortCode);
                 const card = document.createElement("div");
                 card.className = "link-card";
+                const checked = selectedCodes.has(l.shortCode) ? " checked" : "";
                 card.innerHTML = `
                     <div class="lc-top">
-                        <a class="lc-short" href="${short}" target="_blank" rel="noopener noreferrer">${short}</a>
+                        <div style="display:flex;align-items:center;gap:8px;">
+                            <input class="row-check link-select" type="checkbox" data-code="${code}" aria-label="Select /${code}"${checked}>
+                            <a class="lc-short" href="${short}" target="_blank" rel="noopener noreferrer">${short}</a>
+                        </div>
                         <span class="lc-orig" role="button" tabindex="0" title="Click to copy\u000d\u000a${orig}" data-copy="${orig}">${origPretty}</span>
+                        ${renderTagStrip(l)}
                     </div>
                     <div class="lc-meta">
                         <span class="clicks-pill">${l.clickCount || 0} clicks</span>
@@ -973,7 +1334,7 @@
                 return;
             }
             statusRow.textContent = "Loading links…";
-            linksTbody.innerHTML = '<tr><td colspan="5" class="empty">Loading\u2026</td></tr>';
+            linksTbody.innerHTML = '<tr><td colspan="6" class="empty">Loading\u2026</td></tr>';
             linksCards.innerHTML = '<div class="empty">Loading\u2026</div>';
             try {
                 const token = await user.getIdToken(true);
@@ -981,6 +1342,9 @@
                 const q = searchInput.value.trim();
                 if (q) params.set("q", q);
                 if (currentFilter !== "all") params.set("range", currentFilter);
+                if (currentSort !== "newest") params.set("sort", currentSort);
+                if (currentTag) params.set("tag", currentTag);
+                if (currentWorkspaceId) params.set("workspaceId", currentWorkspaceId);
                 const response = await fetch(`/api/links?${params.toString()}`, { headers: { Authorization: `Bearer ${token}` } });
                 if (!response.ok) throw new Error(`Status ${response.status}`);
                 const data = await response.json();
@@ -995,8 +1359,9 @@
                 renderAll(allLinks);
                 renderTraffic(data.traffic);
                 renderQuota(data.quota);
+                renderTagFilterChips(data.availableTags || []);
                 const filteredTotal = data.total || 0;
-                const isFiltered = !!q || currentFilter !== "all";
+                const isFiltered = !!q || currentFilter !== "all" || !!currentTag;
                 statusRow.textContent = isFiltered
                     ? `Showing ${allLinks.length} of ${filteredTotal} matching links`
                     : `Showing ${allLinks.length} of ${accountTotal} links`;
@@ -1007,7 +1372,7 @@
             } catch (error) {
                 console.error(error);
                 statusRow.textContent = "Failed to load links.";
-                linksTbody.innerHTML = '<tr><td colspan="5" class="empty">Could not load your links.</td></tr>';
+                linksTbody.innerHTML = '<tr><td colspan="6" class="empty">Could not load your links.</td></tr>';
                 linksCards.innerHTML = '<div class="empty">Could not load your links.</div>';
                 showToast("Failed to load links");
             }
@@ -1042,7 +1407,20 @@
                     statsTitle.textContent = `/${payload.link.shortCode}`;
                     statsSub.textContent = payload.link.originalUrl || activeStatsShortUrl;
                     statsTotalClicks.textContent = Number(payload.link.clickCount || 0).toLocaleString();
+                    statsPreviewBtn.href = DEMO_MODE ? "#" : `/${encodeURIComponent(payload.link.shortCode)}+`;
+                    statsPreviewBtn.hidden = DEMO_MODE;
+                    const vars = Array.isArray(payload.link.variants) ? payload.link.variants : [];
+                    if (vars.length) {
+                        statsVariantsList.innerHTML = vars.map((v) => {
+                            const lbl = L.escapeHtml(v.label || "Variant");
+                            return `<div class="variant-row"><span><strong>${lbl}</strong> (${v.weight}%)</span><span>${Number(v.clicks || 0).toLocaleString()} clicks</span></div>`;
+                        }).join("");
+                        statsVariantsWrap.hidden = false;
+                    } else {
+                        statsVariantsWrap.hidden = true;
+                    }
                 }
+                lastStatsPayload = payload;
                 const series = payload.clicksByDay || [];
                 const last30 = series.reduce((sum, pt) => sum + (Number(pt.c) || 0), 0);
                 const uniques = Number(payload.traffic && payload.traffic.uniqueVisitors) || 0;
@@ -1086,6 +1464,7 @@
                 currentQrUrl = t.dataset.url || "";
                 qrcodeContainer.innerHTML = "";
                 new QRCode(qrcodeContainer, { text: currentQrUrl, width: 220, height: 220 });
+                qrCaption.textContent = currentQrUrl.replace(/^https?:\/\//i, "");
                 openModal(qrModal);
             }
             if (DEMO_MODE && (t.classList.contains("edit-btn") || t.classList.contains("del-btn") || t.classList.contains("pause-btn"))) {
@@ -1135,6 +1514,21 @@
                 editPausedLabel.classList.toggle("locked", locked);
                 editPausedHint.hidden = !locked;
                 editPausedHint.textContent = locked ? "This link was disabled by moderation and cannot be resumed here." : "";
+                editMaxClicks.value = item.maxClicks || "";
+                editTags.value = Array.isArray(item.tags) ? item.tags.join(", ") : "";
+                editNote.value = item.note || "";
+                editPinned.checked = !!item.pinned;
+                editForwardUtm.checked = !!item.forwardUtm;
+                editStartsAt.value = item.startsAt ? new Date(item.startsAt).toISOString().slice(0, 16) : "";
+                editPassword.value = "";
+                editClearPassword.checked = false;
+                editOgTitle.value = item.ogTitle || "";
+                editOgDesc.value = item.ogDescription || "";
+                editOgImage.value = item.ogImage || "";
+                editRulesList.innerHTML = "";
+                (Array.isArray(item.routingRules) ? item.routingRules : []).forEach((r) => editRulesList.appendChild(extras.createRuleRow(r)));
+                editVariantsList.innerHTML = "";
+                (Array.isArray(item.variants) ? item.variants : []).forEach((v) => editVariantsList.appendChild(extras.createVariantRow(v)));
                 editError.hidden = true;
                 editError.textContent = "";
                 openModal(editModal);
@@ -1156,12 +1550,46 @@
             try { await navigator.clipboard.writeText(activeStatsShortUrl); showToast("Copied"); }
             catch { showToast("Copy failed"); }
         });
+        document.getElementById("statsExportCsvBtn").addEventListener("click", () => {
+            if (!lastStatsPayload || !lastStatsPayload.link) return;
+            const p = lastStatsPayload;
+            const escCsv = (v) => {
+                let s = v === null || v === undefined ? "" : String(v);
+                if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+                if (/["\r\n,]/.test(s)) s = `"${s.replace(/"/g, '""')}"`;
+                return s;
+            };
+            const lines = ["section,label,count"];
+            (p.clicksByDay || []).forEach((pt) => lines.push(["daily_clicks", pt.d, pt.c || 0].map(escCsv).join(",")));
+            const t = p.traffic || {};
+            ["referrers", "devices", "countries", "browsers", "oses", "utmSources", "utmCampaigns"].forEach((k) => {
+                (t[k] || []).forEach((r) => lines.push([k, r.k, r.c || 0].map(escCsv).join(",")));
+            });
+            const blob = new Blob([lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = `linkly-stats-${p.link.shortCode}.csv`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+            showToast("Stats CSV exported");
+        });
+        document.getElementById("statsExportJsonBtn").addEventListener("click", () => {
+            if (!lastStatsPayload || !lastStatsPayload.link) return;
+            const blob = new Blob([JSON.stringify(lastStatsPayload, null, 2)], { type: "application/json" });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = `linkly-stats-${lastStatsPayload.link.shortCode}.json`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+            showToast("Stats JSON exported");
+        });
         statsQrBtn.addEventListener("click", () => {
             if (!activeStatsShortUrl) return;
             currentQrUrl = activeStatsShortUrl;
             closeModal(statsModal);
             qrcodeContainer.innerHTML = "";
             new QRCode(qrcodeContainer, { text: currentQrUrl, width: 220, height: 220 });
+            qrCaption.textContent = currentQrUrl.replace(/^https?:\/\//i, "");
             openModal(qrModal);
         });
         statsClose.addEventListener("click", () => closeModal(statsModal));
@@ -1180,22 +1608,33 @@
         });
 
         document.getElementById("qrDownload").addEventListener("click", () => {
-            const canvas = qrcodeContainer.querySelector("canvas");
-            const img = qrcodeContainer.querySelector("img");
-            const dataUrl = (canvas && canvas.toDataURL) ? canvas.toDataURL("image/png") : (img ? img.src : null);
-            if (!dataUrl) { showToast("QR download unavailable"); return; }
+            const canvas = extras.buildFramedQrCanvas(qrcodeContainer, currentQrUrl);
             let fileName = "linkly-qr";
             try {
                 const code = new URL(currentQrUrl).pathname.replace(/^\//, "");
                 if (code) fileName = `linkly-${code}`;
             } catch (e) { /* keep default name */ }
             const a = document.createElement("a");
-            a.href = dataUrl;
+            a.href = canvas.toDataURL("image/png");
             a.download = `${fileName}.png`;
             document.body.appendChild(a);
             a.click();
             a.remove();
             showToast("QR downloaded");
+        });
+        document.getElementById("qrCopyImage").addEventListener("click", () => {
+            const canvas = extras.buildFramedQrCanvas(qrcodeContainer, currentQrUrl);
+            if (!navigator.clipboard || typeof ClipboardItem === "undefined") {
+                showToast("Image copy not supported in this browser");
+                return;
+            }
+            canvas.toBlob(async (blob) => {
+                if (!blob) return;
+                try {
+                    await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+                    showToast("QR image copied");
+                } catch { showToast("Copy image failed"); }
+            }, "image/png");
         });
 
         closeModalBtn.addEventListener("click", () => closeModal(qrModal));
@@ -1267,10 +1706,25 @@
             if (!pendingEditCode || !pendingEditLink) return;
             const code = pendingEditCode;
             const item = pendingEditLink;
-            const payload = { originalUrl: editUrl.value.trim() };
+            const payload = {
+                originalUrl: editUrl.value.trim(),
+                tags: editTags.value,
+                note: editNote.value.trim(),
+                pinned: editPinned.checked,
+                forwardUtm: editForwardUtm.checked,
+                maxClicks: editMaxClicks.value ? Number(editMaxClicks.value) : null,
+                startsAt: editStartsAt.value ? new Date(editStartsAt.value + ":00Z").toISOString() : null,
+                ogTitle: editOgTitle.value.trim(),
+                ogDescription: editOgDesc.value.trim(),
+                ogImage: editOgImage.value.trim(),
+                routingRules: extras.collectRules(editRulesList),
+                variants: extras.collectVariants(editVariantsList)
+            };
             if (editExpiry.value !== "__keep__") {
                 payload.expiresIn = editExpiry.value;
             }
+            if (editClearPassword.checked) payload.password = null;
+            else if (editPassword.value) payload.password = editPassword.value;
             const locked = isModerationLocked(item);
             if (!locked && editPaused.checked !== !!item.disabled) {
                 payload.disabled = editPaused.checked;
@@ -1287,16 +1741,10 @@
                 });
                 const data = await response.json().catch(() => ({}));
                 if (!response.ok) throw new Error(data.error || `Status ${response.status}`);
-                item.originalUrl = data.originalUrl || payload.originalUrl;
-                if (Object.prototype.hasOwnProperty.call(data, "expiresAt")) item.expiresAt = data.expiresAt;
-                if (Object.prototype.hasOwnProperty.call(data, "disabled")) {
-                    item.disabled = data.disabled;
-                    item.disabledBy = data.disabled ? (data.disabledBy || "owner") : null;
-                }
                 pendingEditCode = null;
                 pendingEditLink = null;
                 closeModal(editModal);
-                renderAll(allLinks);
+                await loadLinks(auth.currentUser, currentPage);
                 showToast("Link updated");
             } catch (error) {
                 editError.textContent = error.message === "Failed to fetch" ? "Update failed" : (error.message || "Update failed");
@@ -1307,16 +1755,92 @@
             }
         });
 
+        document.getElementById("editAddRule").addEventListener("click", () => editRulesList.appendChild(extras.createRuleRow()));
+        editRulesList.addEventListener("click", (e) => {
+            if (e.target.closest(".rule-remove")) e.target.closest(".rule-row").remove();
+        });
+        document.getElementById("editAddVariant").addEventListener("click", () => editVariantsList.appendChild(extras.createVariantRow()));
+        editVariantsList.addEventListener("click", (e) => {
+            if (e.target.closest(".var-remove")) e.target.closest(".rule-row").remove();
+        });
+        document.getElementById("editClone").addEventListener("click", () => {
+            if (!pendingEditLink) return;
+            const src = pendingEditLink;
+            closeModal(editModal);
+            openNewLinkModal();
+            newLinkUrl.value = src.originalUrl || "";
+            newLinkTags.value = Array.isArray(src.tags) ? src.tags.join(", ") : "";
+            newLinkNote.value = src.note || "";
+            newLinkForwardUtm.checked = !!src.forwardUtm;
+            newLinkPinned.checked = !!src.pinned;
+            pendingEditCode = null;
+            pendingEditLink = null;
+        });
+
         function openNewLinkModal() {
             if (DEMO_MODE) { showToast("Demo mode — sign in to create links"); return; }
             if (!auth.currentUser) { openSigninModal(); return; }
             newLinkForm.reset();
+            newLinkForm.hidden = false;
+            bulkImportPanel.hidden = true;
+            newLinkModal.querySelectorAll(".modal-tab").forEach((b) => b.classList.toggle("active", b.dataset.newTab === "single"));
             newLinkError.hidden = true;
             newLinkError.textContent = "";
             newLinkResult.hidden = true;
+            bulkImportStatus.textContent = "";
+            bulkImportError.hidden = true;
             openModal(newLinkModal);
             newLinkUrl.focus();
         }
+        newLinkModal.querySelectorAll(".modal-tab").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const mode = btn.dataset.newTab;
+                newLinkModal.querySelectorAll(".modal-tab").forEach((b) => b.classList.toggle("active", b === btn));
+                newLinkForm.hidden = mode !== "single";
+                bulkImportPanel.hidden = mode !== "bulk";
+            });
+        });
+        document.getElementById("newLinkPaste").addEventListener("click", async () => {
+            try {
+                const txt = await navigator.clipboard.readText();
+                if (txt) { newLinkUrl.value = txt.trim(); showToast("Pasted"); }
+            } catch { showToast("Clipboard permission denied"); }
+        });
+        document.getElementById("bulkImportClose").addEventListener("click", () => closeModal(newLinkModal));
+        bulkFileInput.addEventListener("change", async () => {
+            const file = bulkFileInput.files && bulkFileInput.files[0];
+            if (!file) return;
+            const text = await file.text();
+            bulkUrlsInput.value = text.split(/\r?\n/).map((line) => line.split(",")[0].trim()).filter((l) => /^https?:\/\//i.test(l)).slice(0, 25).join("\n");
+        });
+        bulkImportRun.addEventListener("click", async () => {
+            if (!auth.currentUser) return;
+            const urls = bulkUrlsInput.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean).slice(0, 25);
+            if (!urls.length) { bulkImportError.textContent = "Paste at least one URL."; bulkImportError.hidden = false; return; }
+            bulkImportError.hidden = true;
+            bulkImportRun.disabled = true;
+            let ok = 0, failed = 0;
+            try {
+                const token = await auth.currentUser.getIdToken(true);
+                for (let i = 0; i < urls.length; i += 1) {
+                    bulkImportStatus.textContent = `Creating ${i + 1} of ${urls.length}…`;
+                    try {
+                        const res = await fetch("/api/shorten", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+                            body: JSON.stringify({ originalUrl: urls[i], workspaceId: currentWorkspaceId || undefined })
+                        });
+                        if (res.ok) ok += 1;
+                        else failed += 1;
+                    } catch { failed += 1; }
+                }
+                bulkImportStatus.textContent = `Done: ${ok} created, ${failed} failed.`;
+                showToast(`Created ${ok} link(s)`);
+                await loadLinks(auth.currentUser, 1);
+            } finally {
+                bulkImportRun.disabled = false;
+            }
+        });
         newLinkBtn.addEventListener("click", openNewLinkModal);
         newLinkCancel.addEventListener("click", () => closeModal(newLinkModal));
         newLinkModal.addEventListener("click", (e) => { if (e.target === newLinkModal) closeModal(newLinkModal); });
@@ -1336,14 +1860,35 @@
             newLinkError.hidden = true;
             newLinkResult.hidden = true;
             try {
+                let targetUrl = newLinkUrl.value.trim();
+                const src = newUtmSource.value.trim();
+                const med = newUtmMedium.value.trim();
+                const cmp = newUtmCampaign.value.trim();
+                if (src || med || cmp) {
+                    try {
+                        const parsed = new URL(targetUrl);
+                        if (src) parsed.searchParams.set("utm_source", src);
+                        if (med) parsed.searchParams.set("utm_medium", med);
+                        if (cmp) parsed.searchParams.set("utm_campaign", cmp);
+                        targetUrl = parsed.toString();
+                    } catch {}
+                }
                 const token = await auth.currentUser.getIdToken(true);
                 const response = await fetch("/api/shorten", {
                     method: "POST",
                     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
                     body: JSON.stringify({
-                        originalUrl: newLinkUrl.value.trim(),
+                        originalUrl: targetUrl,
                         customAlias: newLinkAlias.value.trim(),
-                        expiresIn: newLinkExpiry.value || null
+                        expiresIn: newLinkExpiry.value || null,
+                        tags: newLinkTags.value,
+                        note: newLinkNote.value.trim(),
+                        maxClicks: newLinkMaxClicks.value ? Number(newLinkMaxClicks.value) : null,
+                        startsAt: newLinkStartsAt.value ? new Date(newLinkStartsAt.value + ":00Z").toISOString() : null,
+                        password: newLinkPassword.value || null,
+                        forwardUtm: newLinkForwardUtm.checked,
+                        pinned: newLinkPinned.checked,
+                        workspaceId: currentWorkspaceId || null
                     })
                 });
                 const data = await response.json().catch(() => ({}));
@@ -1380,6 +1925,82 @@
             syncUrl("push", 1);
             if (hasSession()) loadLinks(auth.currentUser, 1);
         }));
+        sortSelect.addEventListener("change", () => {
+            currentSort = sortSelect.value;
+            syncUrl("push", 1);
+            if (hasSession()) loadLinks(auth.currentUser, 1);
+        });
+        tagChips.addEventListener("click", (e) => {
+            const btn = e.target.closest(".tag-chip");
+            if (!btn) return;
+            currentTag = btn.dataset.tag || "";
+            syncUrl("push", 1);
+            if (hasSession()) loadLinks(auth.currentUser, 1);
+        });
+        workspaceSelect.addEventListener("change", () => {
+            currentWorkspaceId = workspaceSelect.value;
+            selectedCodes.clear();
+            if (hasSession()) loadLinks(auth.currentUser, 1);
+        });
+        document.body.addEventListener("change", (e) => {
+            if (e.target.classList && e.target.classList.contains("link-select")) {
+                const code = e.target.dataset.code;
+                if (e.target.checked) selectedCodes.add(code);
+                else selectedCodes.delete(code);
+                updateBulkBar();
+            }
+        });
+        if (selectAllCheck) {
+            selectAllCheck.addEventListener("change", () => {
+                allLinks.forEach((l) => {
+                    if (selectAllCheck.checked) selectedCodes.add(l.shortCode);
+                    else selectedCodes.delete(l.shortCode);
+                });
+                renderAll(allLinks);
+            });
+        }
+        async function runBulk(action, extra = {}) {
+            if (DEMO_MODE) { showToast("Demo mode — read-only"); return; }
+            const codes = Array.from(selectedCodes);
+            if (!codes.length || !auth.currentUser) return;
+            const token = await auth.currentUser.getIdToken(true);
+            const res = await fetch("/api/links", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+                body: JSON.stringify({ action, codes, ...extra })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) { showToast(data.error || "Bulk action failed"); return; }
+            selectedCodes.clear();
+            showToast(`Updated ${data.affected || codes.length} link(s)`);
+            await loadLinks(auth.currentUser, currentPage);
+        }
+        document.getElementById("bulkPauseBtn").addEventListener("click", () => runBulk("bulk_pause"));
+        document.getElementById("bulkResumeBtn").addEventListener("click", () => runBulk("bulk_resume"));
+        document.getElementById("bulkDeleteBtn").addEventListener("click", () => {
+            if (window.confirm(`Delete ${selectedCodes.size} selected link(s)?`)) runBulk("bulk_delete");
+        });
+        document.getElementById("bulkTagBtn").addEventListener("click", () => {
+            const tags = window.prompt("Tags to add (comma-separated):");
+            if (tags) runBulk("bulk_tag", { tags });
+        });
+        document.getElementById("bulkClearBtn").addEventListener("click", () => { selectedCodes.clear(); renderAll(allLinks); });
+        document.getElementById("bulkExportBtn").addEventListener("click", async () => {
+            if (DEMO_MODE) { demoExportCsv(); return; }
+            if (!auth.currentUser || !selectedCodes.size) return;
+            const token = await auth.currentUser.getIdToken(true);
+            const params = new URLSearchParams({ format: "csv", codes: Array.from(selectedCodes).join(",") });
+            const res = await fetch(`/api/links?${params.toString()}`, { headers: { Authorization: `Bearer ${token}` } });
+            if (!res.ok) { showToast("Export failed"); return; }
+            const blob = await res.blob();
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = "linkly-selected.csv";
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+            showToast("Selected CSV exported");
+        });
+
         document.addEventListener("keydown", (e) => {
             if (e.key === "Escape") {
                 if (signinModal.classList.contains("open")) { closeSigninModal(); window.location.href = "/"; return; }
@@ -1390,12 +2011,24 @@
                 closeModal(statsModal);
                 closeModal(accountModal);
                 closeModal(apiModal);
+                closeModal(document.getElementById("bioModal"));
+                closeModal(document.getElementById("webhooksModal"));
+                closeModal(document.getElementById("domainsModal"));
+                closeModal(document.getElementById("workspacesModal"));
                 pendingDeleteCode = null;
                 pendingDeleteBtn = null;
                 pendingRevokeId = null;
                 pendingEditCode = null;
                 pendingEditLink = null;
                 return;
+            }
+            const tag = (document.activeElement && document.activeElement.tagName) || "";
+            const inField = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+            const anyOpen = !!document.querySelector(".modal.open");
+            if (!inField && !anyOpen && !e.metaKey && !e.ctrlKey && !e.altKey) {
+                if (e.key === "/") { e.preventDefault(); searchInput.focus(); return; }
+                if (e.key.toLowerCase() === "n") { e.preventDefault(); openNewLinkModal(); return; }
+                if (e.key.toLowerCase() === "r") { e.preventDefault(); if (hasSession()) loadLinks(auth.currentUser, currentPage); return; }
             }
             if (e.key === "Tab") {
                 const open = qrModal.classList.contains("open") ? qrModal
@@ -1494,7 +2127,7 @@
                 row.innerHTML = `
                     <div class="api-key-main">
                         <div class="api-key-name">${esc(k.name)}</div>
-                        <div class="api-key-meta"><code>${esc(k.prefix)}</code> · ${used}</div>
+                        <div class="api-key-meta"><code>${esc(k.prefix)}</code> · ${esc((k.scopes || []).join(", ") || "all scopes")} · ${used}</div>
                     </div>
                 `;
                 if (k.active) {
@@ -1561,11 +2194,12 @@
             apiKeyCreate.textContent = "Creating…";
             apiKeyError.hidden = true;
             try {
+                const scopes = Array.from(apiModal.querySelectorAll(".api-scope:checked")).map((el) => el.value);
                 const token = await auth.currentUser.getIdToken(true);
                 const response = await fetch("/api/keys", {
                     method: "POST",
                     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-                    body: JSON.stringify({ name: apiKeyName.value.trim() })
+                    body: JSON.stringify({ name: apiKeyName.value.trim(), scopes, workspaceId: currentWorkspaceId || null })
                 });
                 const data = await response.json().catch(() => ({}));
                 if (!response.ok) throw new Error(data.error || `Status ${response.status}`);
@@ -1721,6 +2355,23 @@
                 document.getElementById("sheetName").textContent = user.displayName || "Account";
                 document.getElementById("sheetEmail").textContent = user.email || "";
                 document.getElementById("sheetApiKeys").hidden = false;
+                document.getElementById("sheetBio").hidden = false;
+                document.getElementById("sheetWebhooks").hidden = false;
+                document.getElementById("sheetDomains").hidden = false;
+                document.getElementById("sheetWorkspaces").hidden = false;
+                const mgmt = extras.initManagementModals({
+                    auth,
+                    L,
+                    openModal,
+                    closeModal,
+                    onWorkspacesChanged: (list) => {
+                        workspaceSelect.innerHTML = '<option value="">Personal</option>' +
+                            list.map((w) => `<option value="${L.escapeHtml(w.id)}">${L.escapeHtml(w.name)} (${L.escapeHtml(w.role)})</option>`).join("");
+                        workspaceSelect.value = currentWorkspaceId;
+                        workspaceSelect.hidden = !list.length;
+                    }
+                });
+                mgmt.loadWorkspaces();
                 await loadLinks(user, readStateFromUrl());
                 if (new URLSearchParams(window.location.search).get("open") === "api-keys") {
                     openApiKeys();

@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const ApiKey = require('../_models/ApiKey');
 
+const VALID_SCOPES = ApiKey.VALID_SCOPES || ['links:read', 'links:write', 'stats:read'];
 const KEY_PREFIX = 'lk_live_';
 const MAX_ACTIVE_KEYS = 10;
 const LAST_USED_THROTTLE_MS = 60 * 1000;
@@ -15,6 +16,21 @@ function generateRawKey() {
 
 function displayPrefix(rawKey) {
     return `${rawKey.slice(0, KEY_PREFIX.length + 6)}\u2026`;
+}
+
+function normalizeScopes(rawScopes) {
+    if (!Array.isArray(rawScopes) || !rawScopes.length) {
+        return [...VALID_SCOPES];
+    }
+    const filtered = [...new Set(rawScopes.map((s) => String(s || '').trim()).filter((s) => VALID_SCOPES.includes(s)))];
+    return filtered.length ? filtered : [...VALID_SCOPES];
+}
+
+function hasScope(record, scope) {
+    if (!record) return false;
+    // Legacy keys stored without scopes retain full access.
+    if (!Array.isArray(record.scopes) || record.scopes.length === 0) return true;
+    return record.scopes.includes(scope);
 }
 
 function extractRawKey(req) {
@@ -32,7 +48,7 @@ async function countActiveKeys(userId) {
     return ApiKey.countDocuments({ userId, revokedAt: null });
 }
 
-async function createApiKey(userId, name) {
+async function createApiKey(userId, name, scopes, workspaceId = null) {
     const active = await countActiveKeys(userId);
     if (active >= MAX_ACTIVE_KEYS) {
         return { error: `You can have at most ${MAX_ACTIVE_KEYS} active API keys. Revoke one first.` };
@@ -41,9 +57,11 @@ async function createApiKey(userId, name) {
     const rawKey = generateRawKey();
     const record = await ApiKey.create({
         userId,
+        workspaceId: workspaceId || null,
         name: name || 'Default key',
         prefix: displayPrefix(rawKey),
-        hash: hashKey(rawKey)
+        hash: hashKey(rawKey),
+        scopes: normalizeScopes(scopes)
     });
 
     return { key: rawKey, record };
@@ -70,6 +88,8 @@ function publicKeyView(record) {
         id: String(record._id),
         name: record.name,
         prefix: record.prefix,
+        scopes: Array.isArray(record.scopes) && record.scopes.length ? record.scopes : [...VALID_SCOPES],
+        workspaceId: record.workspaceId || null,
         createdAt: record.createdAt,
         lastUsedAt: record.lastUsedAt,
         active: !record.revokedAt
@@ -79,6 +99,9 @@ function publicKeyView(record) {
 module.exports = {
     KEY_PREFIX,
     MAX_ACTIVE_KEYS,
+    VALID_SCOPES,
+    normalizeScopes,
+    hasScope,
     createApiKey,
     authenticateApiKey,
     publicKeyView

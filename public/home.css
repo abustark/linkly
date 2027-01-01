@@ -61,6 +61,25 @@ select.input { cursor: pointer; }
 .field.optional .field-label { color: var(--muted); font-weight: 500; }
 .field.optional .field-label span { color: var(--muted); font-weight: 400; opacity: 0.75; }
 .field.optional .input { background: var(--bg); }
+.input-paste-wrap { position: relative; display: flex; align-items: center; }
+.input-paste-wrap .input { padding-right: 74px; }
+.paste-btn {
+    position: absolute; right: 8px; border: 1px solid var(--line);
+    border-radius: var(--r-sm); background: var(--card); color: var(--muted);
+    font: inherit; font-size: var(--fs-xs); font-weight: 600;
+    padding: 6px 10px; cursor: pointer;
+}
+.paste-btn:hover { border-color: var(--brand); color: var(--brand); }
+.utm-details { margin-bottom: var(--s4); border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--s3); background: var(--bg); }
+.utm-details summary { cursor: pointer; font-size: var(--fs-xs); font-weight: 600; color: var(--muted); user-select: none; }
+.utm-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s2); margin-top: var(--s3); }
+.utm-grid .input { padding: 10px 12px; font-size: var(--fs-sm); min-height: 38px; background: var(--card); }
+.utm-preview { margin-top: var(--s2); font-size: var(--fs-xs); color: var(--muted); word-break: break-all; }
+.prefill-wrap { display: grid; gap: var(--s2); max-width: 400px; margin: 0 auto var(--s4); text-align: left; }
+.home-qr-box { position: relative; text-align: center; }
+.home-qr-wrap { display: inline-block; background: #fff; padding: var(--s3); border-radius: var(--r-sm); border: 1px solid var(--line); margin: var(--s3) auto; }
+.home-qr-caption { font-size: var(--fs-xs); color: #334155; font-weight: 600; margin-top: 6px; word-break: break-all; }
+@media (max-width: 560px) { .utm-grid { grid-template-columns: 1fr; } }
 .form-actions { display: flex; }
 .submit-btn { flex: 1; height: 52px; font-size: var(--fs-base); font-weight: 700; }
 .status { margin-top: var(--s3); font-size: var(--fs-sm); color: var(--muted); min-height: 18px; text-align: center; }

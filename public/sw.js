@@ -1,12 +1,16 @@
 /* Linkly service worker — app-shell caching.
    Bump CACHE to force a fresh cache after deploys. */
-const CACHE = 'linkly-v23';
+const CACHE = 'linkly-v24';
 const PRECACHE = [
     '/',
+    '/dashboard.html',
+    '/404.html',
+    '/bio.html',
     '/shared.css',
     '/shared.js',
     '/home.css',
     '/dashboard.css',
+    '/dashboard-extras.js',
     '/legal.css',
     '/api.css',
     '/mobile.css',

@@ -1,7 +1,7 @@
 const connectToDatabase = require('../../../_utils/database');
 const Url = require('../../../_models/Url');
 const { checkRateLimit } = require('../../../_utils/rateLimit');
-const { authenticateApiKey } = require('../../../_utils/apiKeys');
+const { authenticateApiKey, hasScope } = require('../../../_utils/apiKeys');
 const { buildShortUrl } = require('../../../_utils/linkUtils');
 const { trafficBreakdown, buildDailySeries } = require('../../../_utils/analytics');
 
@@ -16,6 +16,13 @@ function setRateHeaders(res, rate) {
     if (rate.limit !== undefined) res.setHeader('X-RateLimit-Limit', String(rate.limit));
     if (rate.remaining !== undefined) res.setHeader('X-RateLimit-Remaining', String(rate.remaining));
     if (rate.resetAt !== undefined) res.setHeader('X-RateLimit-Reset', String(rate.resetAt));
+}
+
+function csvCell(value) {
+    let s = value === null || value === undefined ? '' : String(value);
+    if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+    if (/["\r\n,]/.test(s)) s = `"${s.replace(/"/g, '""')}"`;
+    return s;
 }
 
 module.exports = async (req, res) => {
@@ -41,6 +48,9 @@ module.exports = async (req, res) => {
     if (!key) {
         return sendError(res, 401, 'invalid_api_key', 'Provide a valid API key using "Authorization: Bearer lk_live_..." or "X-API-Key".');
     }
+    if (!hasScope(key, 'stats:read')) {
+        return sendError(res, 403, 'insufficient_scope', 'This API key is missing the "stats:read" scope.');
+    }
 
     const rate = await checkRateLimit(String(key._id), 'api', {
         max: API_RATE_LIMIT,
@@ -62,24 +72,41 @@ module.exports = async (req, res) => {
         if (!link) {
             return sendError(res, 404, 'not_found', 'No link exists with that short code.');
         }
-        if (link.userId !== key.userId) {
+        const owns = key.workspaceId ? link.workspaceId === key.workspaceId : link.userId === key.userId;
+        if (!owns) {
             return sendError(res, 403, 'forbidden', 'This API key does not own that link.');
         }
 
-        const traffic = await trafficBreakdown({ userId: key.userId, shortCode: link.shortCode });
+        const filter = link.workspaceId ? { shortCode: link.shortCode } : { userId: key.userId, shortCode: link.shortCode };
+        const traffic = await trafficBreakdown(filter);
+        const clicksByDay = buildDailySeries(link.clicksByDay);
         const { uniqueVisitors, ...breakdowns } = traffic;
+
+        if (String(req.query.format || '').toLowerCase() === 'csv') {
+            const lines = ['section,label,count'];
+            clicksByDay.forEach((pt) => lines.push(['daily_clicks', pt.d, pt.c || 0].map(csvCell).join(',')));
+            Object.entries(breakdowns).forEach(([sec, rows]) => {
+                (rows || []).forEach((r) => lines.push([sec, r.k, r.c || 0].map(csvCell).join(',')));
+            });
+            lines.push(['summary', 'unique_visitors_90d', uniqueVisitors || 0].map(csvCell).join(','));
+            res.status(200);
+            res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+            res.setHeader('Content-Disposition', `attachment; filename="linkly-stats-${link.shortCode}.csv"`);
+            return res.end(lines.join('\r\n'));
+        }
 
         return res.status(200).json({
             data: {
                 shortCode: link.shortCode,
-                shortUrl: buildShortUrl(req, link.shortCode),
+                shortUrl: buildShortUrl(req, link.shortCode, link.customDomain),
                 originalUrl: link.originalUrl,
                 clickCount: link.clickCount || 0,
                 uniqueVisitors,
                 createdAt: link.createdAt,
                 expiresAt: link.expiresAt || null,
                 disabled: !!link.disabled,
-                clicksByDay: buildDailySeries(link.clicksByDay),
+                variants: Array.isArray(link.variants) ? link.variants : [],
+                clicksByDay,
                 traffic: breakdowns
             }
         });

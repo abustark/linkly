@@ -1,5 +1,7 @@
 const mongoose = require('mongoose');
 
+const VALID_SCOPES = ['links:read', 'links:write', 'stats:read'];
+
 // API keys are stored as SHA-256 hashes: the raw key is shown once at creation
 // and can never be recovered from the database.
 const apiKeySchema = new mongoose.Schema({
@@ -7,6 +9,10 @@ const apiKeySchema = new mongoose.Schema({
         type: String,
         required: true,
         index: true
+    },
+    workspaceId: {
+        type: String,
+        default: null
     },
     name: {
         type: String,
@@ -23,6 +29,10 @@ const apiKeySchema = new mongoose.Schema({
         type: String,
         required: true,
         unique: true
+    },
+    scopes: {
+        type: [String],
+        default: () => [...VALID_SCOPES]
     },
     lastUsedAt: {
         type: Date,
@@ -41,3 +51,4 @@ const apiKeySchema = new mongoose.Schema({
 apiKeySchema.index({ userId: 1, revokedAt: 1, createdAt: -1 });
 
 module.exports = mongoose.model('ApiKey', apiKeySchema);
+module.exports.VALID_SCOPES = VALID_SCOPES;

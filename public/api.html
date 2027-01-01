@@ -143,7 +143,8 @@ print(res.json()["data"]["shortUrl"])</code></pre>
                         </thead>
                         <tbody>
                             <tr><td><span class="method get">GET</span></td><td><code>/api/v1/links</code></td><td>List your links with pagination, search and date filters.</td></tr>
-                            <tr><td><span class="method post">POST</span></td><td><code>/api/v1/links</code></td><td>Create a link (optional alias and expiry).</td></tr>
+                            <tr><td><span class="method post">POST</span></td><td><code>/api/v1/links</code></td><td>Create a link (alias, expiry, tags, note, password, routing, A/B variants, custom OG).</td></tr>
+                            <tr><td><span class="method post">POST</span></td><td><code>/api/v1/links/bulk</code></td><td>Create up to 25 links in one request (supports <code>Idempotency-Key</code>).</td></tr>
                             <tr><td><span class="method get">GET</span></td><td><code>/api/v1/links/{code}</code></td><td>Fetch one link by short code.</td></tr>
                             <tr><td><span class="method get">GET</span></td><td><code>/api/v1/links/{code}/stats</code></td><td>Fetch 30-day clicks and 90-day traffic breakdown for one link.</td></tr>
                             <tr><td><span class="method patch">PATCH</span></td><td><code>/api/v1/links/{code}</code></td><td>Update the destination, expiry (<code>expiresIn</code>) or pause state (<code>disabled</code>).</td></tr>
@@ -151,7 +152,8 @@ print(res.json()["data"]["shortUrl"])</code></pre>
                         </tbody>
                     </table>
                 </div>
-                <p>Listing accepts <code>page</code> (default 1), <code>pageSize</code> (default 25, max 100), <code>q</code> (URL or code search), and <code>range</code> (<code>7d</code> or <code>30d</code>).</p>
+                <p>Listing accepts <code>page</code> (default 1), <code>pageSize</code> (default 25, max 100), <code>q</code> (URL, code, or note search), <code>tag</code>, <code>sort</code> (<code>newest</code>, <code>oldest</code>, <code>clicks_desc</code>, <code>clicks_asc</code>, <code>expiring</code>), and <code>range</code> (<code>7d</code> or <code>30d</code>).</p>
+                <p>Stats accepts <code>?format=csv</code> for CSV export. Keys support scopes: <code>links:read</code>, <code>links:write</code>, and <code>stats:read</code>; <code>POST</code> routes accept <code>Idempotency-Key</code>.</p>
                 <p>Creating accepts <code>url</code>, optional <code>alias</code> (3–12 letters, numbers, hyphens or underscores) and optional <code>expiresIn</code> (<code>1d</code>, <code>7d</code>, <code>30d</code>).</p>
 
                 <h2 id="examples"><span class="api-num">4</span>Examples</h2>

@@ -7,11 +7,38 @@ This document tracks every commit following the `2.x` versioning schema:
 - **One version number per agent response / request batch** — not per issue, not per commit: a single owner request (even if it fixes many issues) consumes exactly ONE version number, multiple commits inside one response all take that same number (fold follow-up fixes into it — never burn a second number), and only a genuinely new owner request (a new response turn) advances the number.
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `2.2.6`** (current head is `2.2.5` — see below)
+> - **`main` → `2.2.7`** (current head is `2.2.6` — see below)
 
 ---
 
 ## Commit History
+
+### 2.2.6 - full feature expansion: smart routing, A/B testing, bio pages, webhooks, domains, workspaces, and tests
+
+- **Date**: 2027-01-01
+- **Why**: deliver the complete Easy → Medium → Hard feature roadmap ahead of the dedicated UI/UX refinement pass.
+- **Changes**:
+  - **Easy wins**:
+    - Home page QR modal with framed PNG download and clipboard image copy; collapsible UTM builder with live preview; paste-from-clipboard buttons; `sessionStorage` URL pre-fill across sign-in.
+    - Parallelized `Url.updateOne` and `Click.create` in `api/redirect.js`; added `/dashboard.html`, `/404.html`, `/bio.html`, and `/dashboard-extras.js` to `sw.js` precache (`linkly-v24`).
+    - Self-shortening / redirect-loop guard in `api/_utils/linkUtils.js`.
+    - Sort dropdown (`newest`, `oldest`, `clicks_desc`, `clicks_asc`, `expiring`), link pinning, cloning, keyboard shortcuts (`N`, `/`, `R`), and safe link preview (`/{code}+` and `/preview/{code}`).
+  - **Medium features**:
+    - Opt-in `utm_*` forwarding on redirect (`forwardUtm`), tags & notes with filtering and CSV inclusion, click-limit auto-expiry (`maxClicks` → 410), scheduled activation (`startsAt` → 425), scrypt password-protected links (`api/_utils/passwords.js` + CSP-safe POST gate).
+    - Dashboard bulk actions (`POST /api/links`: delete, pause, resume, tag, export selected CSV) and bulk shorten (`POST /api/v1/links/bulk` + dashboard batch import tab).
+    - Per-link CSV/JSON analytics export in the Stats modal and `GET /api/v1/links/{code}/stats?format=csv`.
+    - Daily cron pruning of `clicksByDay` keys older than 90 days in `api/cleanup.js`.
+  - **Hard features**:
+    - Device/OS/country smart routing rules and weighted A/B destination variants (`api/_utils/routing.js`) with variant click tracking.
+    - Custom Open Graph / Twitter preview cards served to bots in `api/redirect.js`.
+    - Link-in-bio page builder (`api/_models/Profile.js`, `api/profile.js`, `public/bio.html`, `/u/:handle`).
+    - HMAC-signed webhooks with milestone alerts (`10..10000`) and delivery logs (`api/_models/Webhook.js`, `api/_utils/webhooks.js`, `api/webhooks.js`).
+    - Scoped API keys (`links:read`, `links:write`, `stats:read`) and `Idempotency-Key` support (`api/_models/IdempotencyKey.js`, `api/_utils/idempotency.js`).
+    - Custom domain registration & DNS TXT ownership verification (`api/_models/Domain.js`, `api/domains.js`).
+    - Shared workspaces with `owner`/`editor`/`viewer` roles and invite tokens (`api/_models/Workspace.js`, `api/_utils/workspaces.js`, `api/workspaces.js`).
+    - Updated `api/account.js` to remove profiles, webhooks, domains, and workspace data on account deletion; updated `public/openapi.json` and `public/api.html`.
+  - **Tests**: added `test/features.test.js` and `test/ops.test.js` covering new utilities, routes, v1 endpoints, password verification, routing/variants, cleanup pruning, account deletion, and reserved aliases.
+- **Verification**: CI verification runs on push (no local test/build run).
 
 ### 2.2.5 - hardening fixes, dashboard controls, and per-link analytics
 

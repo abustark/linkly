@@ -58,8 +58,10 @@ module.exports = async (req, res) => {
             if (rawName.length > 60) {
                 return res.status(400).json({ error: 'Key name must be 60 characters or fewer.' });
             }
+            const scopes = req.body && Array.isArray(req.body.scopes) ? req.body.scopes : undefined;
+            const workspaceId = req.body && req.body.workspaceId ? String(req.body.workspaceId) : null;
 
-            const created = await createApiKey(decodedToken.uid, rawName || 'Default key');
+            const created = await createApiKey(decodedToken.uid, rawName || 'Default key', scopes, workspaceId);
             if (created.error) {
                 return res.status(409).json({ error: created.error });
             }

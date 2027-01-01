@@ -27,18 +27,18 @@ const clicksByDay = SERIES.map((c, index) => ({
 }));
 
 const links = [
-    { shortCode: 'launch', originalUrl: 'https://acme.studio/launch/analytics-suite', createdAt: daysAgo(12), clickCount: 2482 },
-    { shortCode: 'docs-v2', originalUrl: 'https://docs.acme.studio/v2/getting-started', createdAt: daysAgo(18), clickCount: 1764 },
-    { shortCode: 'q4-report', originalUrl: 'https://acme.studio/reports/q4-growth', createdAt: daysAgo(6), clickCount: 1231 },
-    { shortCode: 'webinar', originalUrl: 'https://acme.studio/events/scaling-links', createdAt: daysAgo(3), clickCount: 912, expiresAt: new Date(NOW + 6 * DAY).toISOString() },
-    { shortCode: 'newsletter', originalUrl: 'https://acme.studio/newsletter/october', createdAt: daysAgo(9), clickCount: 789 },
-    { shortCode: 'case-study', originalUrl: 'https://acme.studio/customers/northwind', createdAt: daysAgo(24), clickCount: 576 },
-    { shortCode: 'beta-invite', originalUrl: 'https://app.acme.studio/signup?plan=beta', createdAt: daysAgo(2), clickCount: 488, expiresAt: new Date(NOW - 1 * DAY).toISOString() },
-    { shortCode: 'portfolio', originalUrl: 'https://abufolio.vercel.app', createdAt: daysAgo(40), clickCount: 354 },
-    { shortCode: 'pricing', originalUrl: 'https://acme.studio/pricing', createdAt: daysAgo(14), clickCount: 343 },
-    { shortCode: 'careers', originalUrl: 'https://acme.studio/careers', createdAt: daysAgo(27), clickCount: 196 },
-    { shortCode: 'status', originalUrl: 'https://status.acme.studio', createdAt: daysAgo(31), clickCount: 161, disabled: true },
-    { shortCode: 'api-docs', originalUrl: 'https://docs.acme.studio/api', createdAt: daysAgo(5), clickCount: 147 }
+    { shortCode: 'launch', originalUrl: 'https://acme.studio/launch/analytics-suite', createdAt: daysAgo(12), clickCount: 2482, pinned: true, tags: ['launch', 'product'], note: 'Main Q4 launch link', variants: [{ label: 'Variant A', url: 'https://acme.studio/launch/analytics-suite', weight: 50, clicks: 1298 }, { label: 'Variant B', url: 'https://acme.studio/launch/v2-hero', weight: 50, clicks: 1184 }] },
+    { shortCode: 'docs-v2', originalUrl: 'https://docs.acme.studio/v2/getting-started', createdAt: daysAgo(18), clickCount: 1764, pinned: true, tags: ['docs'], note: 'Developer onboarding' },
+    { shortCode: 'q4-report', originalUrl: 'https://acme.studio/reports/q4-growth', createdAt: daysAgo(6), clickCount: 1231, tags: ['report'], hasPassword: true },
+    { shortCode: 'webinar', originalUrl: 'https://acme.studio/events/scaling-links', createdAt: daysAgo(3), clickCount: 912, expiresAt: new Date(NOW + 6 * DAY).toISOString(), maxClicks: 1500, tags: ['event'] },
+    { shortCode: 'newsletter', originalUrl: 'https://acme.studio/newsletter/october', createdAt: daysAgo(9), clickCount: 789, tags: ['email', 'newsletter'], forwardUtm: true },
+    { shortCode: 'case-study', originalUrl: 'https://acme.studio/customers/northwind', createdAt: daysAgo(24), clickCount: 576, tags: ['marketing'] },
+    { shortCode: 'beta-invite', originalUrl: 'https://app.acme.studio/signup?plan=beta', createdAt: daysAgo(2), clickCount: 488, expiresAt: new Date(NOW - 1 * DAY).toISOString(), tags: ['beta'] },
+    { shortCode: 'portfolio', originalUrl: 'https://abufolio.vercel.app', createdAt: daysAgo(40), clickCount: 354, tags: ['personal'] },
+    { shortCode: 'pricing', originalUrl: 'https://acme.studio/pricing', createdAt: daysAgo(14), clickCount: 343, tags: ['sales'] },
+    { shortCode: 'careers', originalUrl: 'https://acme.studio/careers', createdAt: daysAgo(27), clickCount: 196, tags: ['hiring'] },
+    { shortCode: 'status', originalUrl: 'https://status.acme.studio', createdAt: daysAgo(31), clickCount: 161, disabled: true, disabledBy: 'owner', tags: ['ops'] },
+    { shortCode: 'api-docs', originalUrl: 'https://docs.acme.studio/api', createdAt: daysAgo(5), clickCount: 147, tags: ['docs', 'api'] }
 ];
 
 const traffic = {
@@ -132,7 +132,8 @@ export function getDemoLinkStats(shortCode) {
             createdAt: link.createdAt,
             expiresAt: link.expiresAt || null,
             disabled: !!link.disabled,
-            disabledBy: link.disabled ? 'owner' : null
+            disabledBy: link.disabled ? 'owner' : null,
+            variants: Array.isArray(link.variants) ? link.variants : []
         },
         clicksByDay: series,
         traffic: {

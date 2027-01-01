@@ -2,6 +2,10 @@ const connectToDatabase = require('./_utils/database');
 const Url = require('./_models/Url');
 const Click = require('./_models/Click');
 const ApiKey = require('./_models/ApiKey');
+const Profile = require('./_models/Profile');
+const Webhook = require('./_models/Webhook');
+const Domain = require('./_models/Domain');
+const Workspace = require('./_models/Workspace');
 const admin = require('./_utils/firebase');
 
 const REAUTH_WINDOW_SECONDS = 10 * 60;
@@ -43,9 +47,16 @@ module.exports = async (req, res) => {
         const clickFilter = codes.length
             ? { $or: [{ userId }, { shortCode: { $in: codes } }] }
             : { userId };
-        // Remove API keys and clicks first so a partial failure can be retried safely.
-        const keyResult = await ApiKey.deleteMany({ userId });
-        const clickResult = await Click.deleteMany(clickFilter);
+        // Remove keys, clicks, profile, webhooks, domains and workspace memberships first.
+        const [keyResult, clickResult] = await Promise.all([
+            ApiKey.deleteMany({ userId }),
+            Click.deleteMany(clickFilter),
+            Profile.deleteMany({ userId }).catch(() => null),
+            Webhook.deleteMany({ userId }).catch(() => null),
+            Domain.deleteMany({ userId }).catch(() => null),
+            Workspace.deleteMany({ ownerId: userId }).catch(() => null),
+            Workspace.updateMany({ 'members.userId': userId }, { $pull: { members: { userId } } }).catch(() => null)
+        ]);
         const linkResult = await Url.deleteMany({ userId });
 
         try {

@@ -28,6 +28,7 @@
     <link rel="stylesheet" href="/mobile.css">
     <script type="module" src="/firebase-config.js"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script src="/vendor/qrcode.min.js"></script>
     <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Linkly","url":"https://linkly-link.vercel.app/","logo":"https://linkly-link.vercel.app/favicon.svg","description":"Shorten long URLs into clean short links, then track clicks and unique visitors — with QR codes and a documented REST API.","applicationCategory":"UtilitiesApplication","operatingSystem":"Web","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
 </head>
 <body>
@@ -56,7 +57,14 @@
 
         <section class="panel auth-prompt" id="authPrompt" hidden>
             <h2 class="prompt-title">Sign in to start shortening</h2>
-            <p class="prompt-text">Create branded links and track every click from your dashboard.</p>
+            <p class="prompt-text">Paste a link now and sign in — it stays ready as soon as you're in.</p>
+            <div class="prefill-wrap">
+                <label class="field-label" for="prefillUrl">Link to shorten (optional)</label>
+                <div class="input-paste-wrap">
+                    <input class="input" id="prefillUrl" type="url" inputmode="url" placeholder="https://example.com/very/long/path">
+                    <button id="prefillPasteBtn" class="paste-btn" type="button">Paste</button>
+                </div>
+            </div>
             <div id="gsi-prompt-container" class="gsi-prompt"></div>
         </section>
 
@@ -64,7 +72,10 @@
             <form id="shortenForm">
                 <div class="field">
                     <label class="field-label" for="longUrl">Long URL</label>
-                    <input class="input" id="longUrl" type="url" inputmode="url" name="url" autocomplete="url" placeholder="https://example.com/very/long/path" required>
+                    <div class="input-paste-wrap">
+                        <input class="input" id="longUrl" type="url" inputmode="url" name="url" autocomplete="url" placeholder="https://example.com/very/long/path" required>
+                        <button id="pasteBtn" class="paste-btn" type="button">Paste</button>
+                    </div>
                 </div>
 
                 <div class="field optional">
@@ -82,6 +93,16 @@
                     </select>
                 </div>
 
+                <details class="utm-details" id="homeUtmDetails">
+                    <summary>Add UTM campaign tags (optional)</summary>
+                    <div class="utm-grid">
+                        <input class="input" id="homeUtmSource" type="text" placeholder="source (e.g. x)" aria-label="UTM source">
+                        <input class="input" id="homeUtmMedium" type="text" placeholder="medium (social)" aria-label="UTM medium">
+                        <input class="input" id="homeUtmCampaign" type="text" placeholder="campaign (launch)" aria-label="UTM campaign">
+                    </div>
+                    <div id="homeUtmPreview" class="utm-preview" hidden></div>
+                </details>
+
                 <div class="form-actions">
                     <button id="submitBtn" class="btn btn-primary submit-btn" type="submit">Shorten</button>
                 </div>
@@ -94,6 +115,7 @@
                 <a id="shortUrl" href="#" target="_blank" rel="noopener noreferrer"></a>
                 <div class="result-actions">
                     <button id="copyBtn" class="btn" type="button">Copy</button>
+                    <button id="qrHomeBtn" class="btn" type="button">QR</button>
                     <button id="openBtn" class="btn" type="button">Open</button>
                 </div>
             </div>
@@ -133,6 +155,23 @@
     </footer>
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <div id="homeQrModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="homeQrTitle">
+        <div class="modal-box home-qr-box">
+            <div class="modal-title" id="homeQrTitle">QR Code</div>
+            <div class="home-qr-wrap">
+                <div id="homeQrContainer"></div>
+                <div id="homeQrCaption" class="home-qr-caption"></div>
+            </div>
+            <div class="modal-actions">
+                <button id="homeQrCopy" class="btn tiny" type="button">Copy image</button>
+                <button id="homeQrDownload" class="btn tiny btn-primary" type="button">Download PNG</button>
+            </div>
+            <div class="modal-actions" style="margin-top: var(--s2);">
+                <button id="homeQrClose" class="btn tiny" type="button">Close</button>
+            </div>
+        </div>
+    </div>
 
     <div id="signinModal" class="modal modal-auth" role="dialog" aria-modal="true" aria-labelledby="signinTitle">
         <div class="modal-box">
@@ -195,7 +234,19 @@
         const result = document.getElementById("result");
         const shortUrl = document.getElementById("shortUrl");
         const copyBtn = document.getElementById("copyBtn");
+        const qrHomeBtn = document.getElementById("qrHomeBtn");
         const openBtn = document.getElementById("openBtn");
+        const pasteBtn = document.getElementById("pasteBtn");
+        const prefillUrl = document.getElementById("prefillUrl");
+        const prefillPasteBtn = document.getElementById("prefillPasteBtn");
+        const homeUtmSource = document.getElementById("homeUtmSource");
+        const homeUtmMedium = document.getElementById("homeUtmMedium");
+        const homeUtmCampaign = document.getElementById("homeUtmCampaign");
+        const homeUtmPreview = document.getElementById("homeUtmPreview");
+        const homeQrModal = document.getElementById("homeQrModal");
+        const homeQrContainer = document.getElementById("homeQrContainer");
+        const homeQrCaption = document.getElementById("homeQrCaption");
+        const PREFILL_KEY = "linkly_prefill_url";
         const recentList = document.getElementById("recentList");
         const recentClear = document.getElementById("recentClear");
         const signinModal = document.getElementById("signinModal");
@@ -367,6 +418,14 @@
                 if (authPrompt) authPrompt.hidden = true;
                 if (shortenPanel) shortenPanel.hidden = false;
                 if (recentSection) recentSection.hidden = false;
+                try {
+                    const prefill = sessionStorage.getItem(PREFILL_KEY);
+                    if (prefill && !longUrl.value) {
+                        longUrl.value = prefill;
+                        sessionStorage.removeItem(PREFILL_KEY);
+                        updateUtmPreview();
+                    }
+                } catch {}
                 if (signinModal.classList.contains("open")) {
                     const nav = pendingDashboardNav;
                     closeSigninModal();
@@ -391,6 +450,58 @@
             }
         });
 
+        function buildUrlWithUtm(raw) {
+            const base = String(raw || "").trim();
+            if (!base) return "";
+            const src = homeUtmSource.value.trim();
+            const med = homeUtmMedium.value.trim();
+            const cmp = homeUtmCampaign.value.trim();
+            if (!src && !med && !cmp) return base;
+            try {
+                const parsed = new URL(base);
+                if (src) parsed.searchParams.set("utm_source", src);
+                if (med) parsed.searchParams.set("utm_medium", med);
+                if (cmp) parsed.searchParams.set("utm_campaign", cmp);
+                return parsed.toString();
+            } catch { return base; }
+        }
+        function updateUtmPreview() {
+            const src = homeUtmSource.value.trim();
+            const med = homeUtmMedium.value.trim();
+            const cmp = homeUtmCampaign.value.trim();
+            const built = buildUrlWithUtm(longUrl.value);
+            if ((src || med || cmp) && built) {
+                homeUtmPreview.textContent = `Preview: ${built}`;
+                homeUtmPreview.hidden = false;
+            } else {
+                homeUtmPreview.hidden = true;
+            }
+        }
+        [longUrl, homeUtmSource, homeUtmMedium, homeUtmCampaign].forEach((el) => {
+            el.addEventListener("input", updateUtmPreview);
+        });
+        async function pasteInto(inputEl) {
+            try {
+                const text = await navigator.clipboard.readText();
+                if (text) {
+                    inputEl.value = text.trim();
+                    inputEl.dispatchEvent(new Event("input"));
+                    L.showToast("Pasted");
+                }
+            } catch {
+                L.showToast("Clipboard permission denied");
+            }
+        }
+        pasteBtn.addEventListener("click", () => pasteInto(longUrl));
+        prefillPasteBtn.addEventListener("click", () => pasteInto(prefillUrl));
+        prefillUrl.addEventListener("input", () => {
+            try {
+                const val = prefillUrl.value.trim();
+                if (val) sessionStorage.setItem(PREFILL_KEY, val);
+                else sessionStorage.removeItem(PREFILL_KEY);
+            } catch {}
+        });
+
         shortenForm.addEventListener("submit", async (e) => {
             e.preventDefault();
             statusEl.style.color = "var(--muted)";
@@ -410,7 +521,11 @@
                 const response = await fetch("/api/shorten", {
                     method: "POST",
                     headers,
-                    body: JSON.stringify({ originalUrl: longUrl.value.trim(), customAlias: customAlias.value.trim(), expiresIn: expirySelect.value || null })
+                    body: JSON.stringify({
+                        originalUrl: buildUrlWithUtm(longUrl.value),
+                        customAlias: customAlias.value.trim(),
+                        expiresIn: expirySelect.value || null
+                    })
                 });
                 const data = await response.json();
                 if (!response.ok) throw new Error(data.error || "Could not shorten URL");
@@ -433,6 +548,62 @@
                 statusEl.classList.remove("creating");
                 submitBtn.disabled = false;
             }
+        });
+
+        function renderFramedQrCanvas(container, captionText) {
+            const srcCanvas = container.querySelector("canvas");
+            const img = container.querySelector("img");
+            const size = 220;
+            const pad = 16;
+            const captionH = captionText ? 28 : 0;
+            const out = document.createElement("canvas");
+            out.width = size + pad * 2;
+            out.height = size + pad * 2 + captionH;
+            const ctx = out.getContext("2d");
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, out.width, out.height);
+            if (srcCanvas) ctx.drawImage(srcCanvas, pad, pad, size, size);
+            else if (img) ctx.drawImage(img, pad, pad, size, size);
+            if (captionText) {
+                ctx.fillStyle = "#0f172a";
+                ctx.font = "600 12px Inter, system-ui, sans-serif";
+                ctx.textAlign = "center";
+                ctx.fillText(captionText.replace(/^https?:\/\//i, ""), out.width / 2, size + pad + 20, size);
+            }
+            return out;
+        }
+        qrHomeBtn.addEventListener("click", () => {
+            if (!shortUrl.textContent) return;
+            homeQrContainer.innerHTML = "";
+            new QRCode(homeQrContainer, { text: shortUrl.textContent, width: 220, height: 220 });
+            homeQrCaption.textContent = shortUrl.textContent.replace(/^https?:\/\//i, "");
+            homeQrModal.classList.add("open");
+        });
+        document.getElementById("homeQrClose").addEventListener("click", () => homeQrModal.classList.remove("open"));
+        homeQrModal.addEventListener("click", (e) => { if (e.target === homeQrModal) homeQrModal.classList.remove("open"); });
+        document.getElementById("homeQrDownload").addEventListener("click", () => {
+            const canvas = renderFramedQrCanvas(homeQrContainer, shortUrl.textContent);
+            const a = document.createElement("a");
+            a.href = canvas.toDataURL("image/png");
+            a.download = "linkly-qr.png";
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            L.showToast("QR downloaded");
+        });
+        document.getElementById("homeQrCopy").addEventListener("click", () => {
+            const canvas = renderFramedQrCanvas(homeQrContainer, shortUrl.textContent);
+            if (!navigator.clipboard || typeof ClipboardItem === "undefined") {
+                L.showToast("Image copy not supported in this browser");
+                return;
+            }
+            canvas.toBlob(async (blob) => {
+                if (!blob) return;
+                try {
+                    await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+                    L.showToast("QR image copied");
+                } catch { L.showToast("Copy image failed"); }
+            }, "image/png");
         });
 
         copyBtn.addEventListener("click", async () => {
