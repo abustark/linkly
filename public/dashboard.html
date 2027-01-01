@@ -2102,7 +2102,7 @@
             if (DEMO_MODE) { L.closeSheet(); return; }
             window.location.href = "/dashboard.html";
         });
-        document.getElementById("sheetLogout").addEventListener("click", async () => { await auth.signOut(); window.location.href = "/"; });
+        document.getElementById("sheetLogout").addEventListener("click", async () => { L.disableGoogleAutoSelect(); await auth.signOut(); window.location.href = "/"; });
 
         const apiModal = document.getElementById("apiModal");
         const apiKeyList = document.getElementById("apiKeyList");
@@ -2298,13 +2298,16 @@
             signinModal.querySelector(".modal-title").focus({ preventScroll: true });
         }
         async function handleCredentialResponse(response) {
-            if (!response || (!response.credential && !response.access_token)) return;
+            const idToken = L.extractGoogleIdToken(response && response.credential);
+            const accessToken = response && typeof response.access_token === "string" && response.access_token
+                ? response.access_token
+                : null;
+            if (!idToken && !accessToken) return;
             try {
                 const provider = window.LinklyFirebase.GoogleAuthProvider;
-                const credential = response.access_token
-                    ? provider.credential(null, response.access_token)
-                    : provider.credential(response.credential);
+                const credential = provider.credential(idToken, accessToken);
                 await auth.signInWithCredential(credential);
+                L.cancelOneTap();
                 L.showToast("Signed in");
             } catch (error) {
                 console.error(error);
@@ -2313,6 +2316,7 @@
         }
         function denyDashboard() {
             openSigninModal();
+            L.promptOneTap(GSI_CLIENT_ID, handleCredentialResponse);
         }
         signinCancel.addEventListener("click", () => { closeSigninModal(); window.location.href = "/"; });
         signinModal.addEventListener("click", (e) => { if (e.target === signinModal) { closeSigninModal(); window.location.href = "/"; } });
@@ -2344,6 +2348,7 @@
         } else {
             auth.onAuthStateChanged(async (user) => {
                 if (!user) { denyDashboard(); return; }
+                L.cancelOneTap();
                 closeSigninModal();
                 authGate.classList.add("hide");
                 setTimeout(() => { if (authGate.parentNode) authGate.parentNode.removeChild(authGate); }, 400);

@@ -114,8 +114,91 @@
 
     let tokenClient = null;
     let oneTapReady = false;
+    let oneTapRetryTimer = null;
     let googleClientId = null;
     let googleCallback = null;
+    let googleSignInPending = false;
+
+    // Supports plain JWT strings, JSON strings, or wrapper objects returned by
+    // One Tap and Chrome FedCM.
+    function extractGoogleIdToken(raw) {
+        if (!raw) return null;
+        if (typeof raw === "object") {
+            const candidate = raw.id_token || raw.credential || raw.token || null;
+            return typeof candidate === "string" && candidate.trim() ? candidate.trim() : null;
+        }
+        if (typeof raw !== "string") return null;
+        const trimmed = raw.trim();
+        if (!trimmed) return null;
+        if (trimmed.charAt(0) === "{") {
+            try {
+                const parsed = JSON.parse(trimmed);
+                const candidate = parsed && (parsed.id_token || parsed.credential || parsed.token);
+                return typeof candidate === "string" && candidate.trim() ? candidate.trim() : null;
+            } catch (e) {
+                return null;
+            }
+        }
+        return trimmed;
+    }
+
+    function buildFedcmCredentialOptions(clientId) {
+        const nonce = (window.crypto && typeof window.crypto.randomUUID === "function")
+            ? window.crypto.randomUUID()
+            : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        return {
+            identity: {
+                context: "signin",
+                mode: "active",
+                providers: [{
+                    configURL: "https://accounts.google.com/gsi/fedcm.json",
+                    clientId: clientId,
+                    fields: ["name", "email", "picture"],
+                    params: {
+                        response_type: "id_token",
+                        ss_domain: window.location.origin,
+                        scope: "email profile openid",
+                        nonce: nonce
+                    }
+                }]
+            },
+            mediation: "required"
+        };
+    }
+
+    async function triggerGoogleFedcmActiveSignIn() {
+        if (!googleClientId || typeof window.IdentityCredential !== "function" || !navigator.credentials || typeof navigator.credentials.get !== "function") {
+            return "unsupported";
+        }
+        try {
+            const cred = await navigator.credentials.get(buildFedcmCredentialOptions(googleClientId));
+            if (cred && cred.token) {
+                if (googleCallback) googleCallback({ credential: cred.token });
+                return "ok";
+            }
+            return "aborted";
+        } catch (err) {
+            if (err && (err.name === "TypeError" || err.name === "NotSupportedError")) {
+                return "unsupported";
+            }
+            // User dismissed the browser's bottom sheet / in-browser prompt;
+            // stay on the current view instead of forcing an OAuth popup tab.
+            return "aborted";
+        }
+    }
+
+    function triggerOAuthPopupFallback() {
+        if (!tokenClient && googleClientId) initGSI(googleClientId, googleCallback);
+        if (!tokenClient) {
+            showToast("Google sign-in is still loading - try again in a second.");
+            return;
+        }
+        try {
+            tokenClient.requestAccessToken();
+        } catch (e) {
+            showToast("Google sign-in failed");
+        }
+    }
 
     function googleButton() {
         const btn = document.createElement("button");
@@ -126,21 +209,77 @@
         return btn;
     }
 
-    function startGoogleSignIn() {
-        // The client is rebuilt on demand: after a sign-out Google's script can
-        // lose its init state, and a stale client would silently do nothing.
-        if (!tokenClient && googleClientId) initGSI(googleClientId, googleCallback);
-        if (!tokenClient) {
-            showToast("Google sign-in is still loading - try again in a second.");
-            return;
-        }
+    async function startGoogleSignIn() {
+        if (googleSignInPending) return;
+        googleSignInPending = true;
         try {
-            // Must stay synchronous inside the click, or the browser blocks the
-            // popup window Google opens.
-            tokenClient.requestAccessToken();
-        } catch (e) {
-            showToast("Google sign-in failed");
+            // Try Chrome's native FedCM active prompt first (bottom sheet on
+            // mobile, in-browser prompt on desktop) without changing our button UI.
+            const fedcmOutcome = await triggerGoogleFedcmActiveSignIn();
+            if (fedcmOutcome === "ok" || fedcmOutcome === "aborted") return;
+
+            if (window.google && google.accounts && google.accounts.id) {
+                initGSI(googleClientId, googleCallback);
+                try {
+                    google.accounts.id.prompt(function (notification) {
+                        const blocked = (notification && typeof notification.isNotDisplayed === "function" && notification.isNotDisplayed())
+                            || (notification && typeof notification.isSkippedMoment === "function" && notification.isSkippedMoment());
+                        if (blocked) triggerOAuthPopupFallback();
+                    });
+                    return;
+                } catch (e) {
+                    // Fall through to OAuth popup when the prompt API throws.
+                }
+            }
+            triggerOAuthPopupFallback();
+        } finally {
+            googleSignInPending = false;
         }
+    }
+
+    function clearOneTapRetry() {
+        if (oneTapRetryTimer) {
+            clearTimeout(oneTapRetryTimer);
+            oneTapRetryTimer = null;
+        }
+    }
+
+    function cancelOneTap() {
+        clearOneTapRetry();
+        try {
+            if (window.google && google.accounts && google.accounts.id && typeof google.accounts.id.cancel === "function") {
+                google.accounts.id.cancel();
+            }
+        } catch (e) {}
+    }
+
+    function disableGoogleAutoSelect() {
+        try {
+            if (window.google && google.accounts && google.accounts.id && typeof google.accounts.id.disableAutoSelect === "function") {
+                google.accounts.id.disableAutoSelect();
+            }
+        } catch (e) {}
+    }
+
+    // Triggers the browser's FedCM / One Tap prompt when signed out on both
+    // mobile (bottom sheet) and desktop (in-browser prompt).
+    function promptOneTap(clientId, callback, attempt) {
+        const tryCount = attempt || 0;
+        if (clientId) googleClientId = clientId;
+        if (callback) googleCallback = callback;
+        clearOneTapRetry();
+        if (initGSI(googleClientId, googleCallback) && window.google && google.accounts && google.accounts.id) {
+            try {
+                google.accounts.id.prompt();
+            } catch (e) {}
+            return true;
+        }
+        if (tryCount < 30) {
+            oneTapRetryTimer = setTimeout(function () {
+                promptOneTap(googleClientId, googleCallback, tryCount + 1);
+            }, 200);
+        }
+        return false;
     }
 
     // Idempotent: pages and the auth-state callback can call this any number of
@@ -162,18 +301,23 @@
                 });
             } catch (e) { tokenClient = null; }
         }
-        // One Tap still works for returning users; it only reads the profile.
+        // FedCM-enabled One Tap / browser prompt for both returning and new users.
         if (!oneTapReady && google.accounts.id) {
             try {
                 google.accounts.id.initialize({
                     client_id: googleClientId,
-                    callback: function (resp) { if (googleCallback) googleCallback(resp); }
+                    callback: function (resp) { if (googleCallback) googleCallback(resp); },
+                    auto_select: false,
+                    cancel_on_tap_outside: false,
+                    itp_support: true,
+                    use_fedcm_for_prompt: true,
+                    context: "signin"
                 });
                 oneTapReady = true;
             } catch (e) { /* ignore: the button does not depend on it */ }
         }
         renderGSI();
-        return !!tokenClient;
+        return !!(tokenClient || oneTapReady);
     }
 
     function renderGSI() {
@@ -294,6 +438,7 @@
 
     window.Linkly = {
         initTheme, setTheme, showToast, renderAvatar, renderGSI, initGSI,
+        promptOneTap, cancelOneTap, disableGoogleAutoSelect, extractGoogleIdToken,
         openSheet, closeSheet, wireProfileMenu, setYear, initials, escapeHtml, haptic
     };
 

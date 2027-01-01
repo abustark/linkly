@@ -296,7 +296,7 @@
             else window.location.href = "/";
         });
         document.getElementById("sheetDashboard").addEventListener("click", () => { L.closeSheet(); goDashboard(); });
-        document.getElementById("sheetLogout").addEventListener("click", async () => { await auth.signOut(); L.showToast("Signed out"); });
+        document.getElementById("sheetLogout").addEventListener("click", async () => { L.disableGoogleAutoSelect(); await auth.signOut(); L.showToast("Signed out"); });
         signinCancel.addEventListener("click", closeSigninModal);
         signinModal.addEventListener("click", (e) => { if (e.target === signinModal) closeSigninModal(); });
         document.addEventListener("keydown", (e) => {
@@ -374,15 +374,18 @@
         }
 
         async function handleCredentialResponse(response) {
-            // One Tap hands us an ID token; the button's OAuth popup hands us an
-            // access token. Firebase accepts either, so both paths end up here.
-            if (!response || (!response.credential && !response.access_token)) return;
+            // FedCM and One Tap hand us an ID token JWT; the OAuth popup
+            // fallback hands us an access token. Firebase accepts either.
+            const idToken = L.extractGoogleIdToken(response && response.credential);
+            const accessToken = response && typeof response.access_token === "string" && response.access_token
+                ? response.access_token
+                : null;
+            if (!idToken && !accessToken) return;
             try {
                 const provider = window.LinklyFirebase.GoogleAuthProvider;
-                const credential = response.access_token
-                    ? provider.credential(null, response.access_token)
-                    : provider.credential(response.credential);
+                const credential = provider.credential(idToken, accessToken);
                 await auth.signInWithCredential(credential);
+                L.cancelOneTap();
                 L.showToast("Signed in");
                 const nav = pendingDashboardNav;
                 closeSigninModal();
@@ -407,6 +410,7 @@
             const recentSection = document.getElementById("recentSection");
             const mobile = window.matchMedia("(max-width: 760px)").matches;
             if (user) {
+                L.cancelOneTap();
                 gsiButtonContainer.style.display = "none";
                 avatarBtn.style.display = "grid";
                 L.renderAvatar(user);
@@ -445,8 +449,8 @@
                 if (authPrompt) authPrompt.hidden = false;
                 if (shortenPanel) shortenPanel.hidden = true;
                 if (recentSection) recentSection.hidden = true;
-                const gsiReady = L.initGSI(GSI_CLIENT_ID, handleCredentialResponse);
-                if (!mobile && gsiReady) google.accounts.id.prompt();
+                L.initGSI(GSI_CLIENT_ID, handleCredentialResponse);
+                L.promptOneTap(GSI_CLIENT_ID, handleCredentialResponse);
             }
         });
 
