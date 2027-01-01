@@ -1,8 +1,8 @@
 const crypto = require('crypto');
-const connectToDatabase = require('./_utils/database');
-const Workspace = require('./_models/Workspace');
-const Url = require('./_models/Url');
-const admin = require('./_utils/firebase');
+const connectToDatabase = require('../_utils/database');
+const Workspace = require('../_models/Workspace');
+const Url = require('../_models/Url');
+const admin = require('../_utils/firebase');
 
 const MAX_WORKSPACES = 10;
 

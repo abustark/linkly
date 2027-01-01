@@ -1,9 +1,9 @@
 const crypto = require('crypto');
-const connectToDatabase = require('./_utils/database');
-const Webhook = require('./_models/Webhook');
-const admin = require('./_utils/firebase');
-const { parseDestination } = require('./_utils/linkUtils');
-const { VALID_EVENTS, deliverOne } = require('./_utils/webhooks');
+const connectToDatabase = require('../_utils/database');
+const Webhook = require('../_models/Webhook');
+const admin = require('../_utils/firebase');
+const { parseDestination } = require('../_utils/linkUtils');
+const { VALID_EVENTS, deliverOne } = require('../_utils/webhooks');
 
 const MAX_WEBHOOKS = 10;
 

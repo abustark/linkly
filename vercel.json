@@ -5,6 +5,11 @@
     { "source": "/m/:path*", "destination": "/:path*", "permanent": true }
   ],
   "rewrites": [
+    { "source": "/api/profile", "destination": "/api/account?__r=profile" },
+    { "source": "/api/webhooks", "destination": "/api/account?__r=webhooks" },
+    { "source": "/api/domains", "destination": "/api/account?__r=domains" },
+    { "source": "/api/workspaces", "destination": "/api/account?__r=workspaces" },
+    { "source": "/api/v1/links/bulk", "destination": "/api/v1/links?__r=bulk" },
     { "source": "/demo", "destination": "/dashboard.html?demo=1" },
     { "source": "/docs", "destination": "/api.html" },
     { "source": "/u/:handle([a-z0-9_-]{3,24})", "destination": "/bio.html?handle=:handle" },

@@ -10,7 +10,19 @@ const admin = require('./_utils/firebase');
 
 const REAUTH_WINDOW_SECONDS = 10 * 60;
 
+const RESOURCE_HANDLERS = {
+    profile: () => require('./_handlers/profile'),
+    webhooks: () => require('./_handlers/webhooks'),
+    domains: () => require('./_handlers/domains'),
+    workspaces: () => require('./_handlers/workspaces')
+};
+
 module.exports = async (req, res) => {
+    const resource = req.query && req.query.__r ? String(req.query.__r) : '';
+    if (resource && Object.prototype.hasOwnProperty.call(RESOURCE_HANDLERS, resource)) {
+        return RESOURCE_HANDLERS[resource]()(req, res);
+    }
+
     if (req.method !== 'DELETE') {
         res.setHeader('Allow', 'DELETE');
         return res.status(405).json({ error: 'Method Not Allowed' });

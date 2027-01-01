@@ -22,6 +22,7 @@ This document tracks every commit following the `2.x` versioning schema:
   - Clicking `.btn-google` now attempts Chrome's native FedCM active prompt (`mode: 'active'`, `mediation: 'required'`) first, returning cleanly if dismissed, then falling back to `google.accounts.id.prompt()` and finally `oauth2.initTokenClient().requestAccessToken()`.
   - Enabled `use_fedcm_for_prompt: true`, `itp_support: true`, `auto_select: false`, `cancel_on_tap_outside: false`, and `context: 'signin'` in `google.accounts.id.initialize()`.
   - `public/index.html`, `public/dashboard.html`: invoke `L.promptOneTap()` on both mobile and desktop when signed out (with async-script retry), cancel prompts after sign-in, disable auto-select on logout, and accept extracted ID tokens or access tokens uniformly. Zero CSS or markup changes to `.btn-google`.
+  - Moved `profile`, `webhooks`, `domains`, `workspaces`, and `v1/links/bulk` handlers into `api/_handlers/` and routed them via `vercel.json` rewrites to `api/account.js` and `api/v1/links.js` (keeping total Vercel serverless functions at 11, under the Hobby limit of 12).
   - Service-worker cache bumped to `linkly-v25`.
 - **Verification**: CI verification runs on push (no local test/build run).
 

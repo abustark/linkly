@@ -1,8 +1,8 @@
-const connectToDatabase = require('./_utils/database');
-const Profile = require('./_models/Profile');
-const Url = require('./_models/Url');
-const admin = require('./_utils/firebase');
-const { buildShortUrl, parseDestination } = require('./_utils/linkUtils');
+const connectToDatabase = require('../_utils/database');
+const Profile = require('../_models/Profile');
+const Url = require('../_models/Url');
+const admin = require('../_utils/firebase');
+const { buildShortUrl, parseDestination } = require('../_utils/linkUtils');
 
 const HANDLE_PATTERN = /^[a-z0-9_-]{3,24}$/;
 const RESERVED_HANDLES = new Set(['admin', 'api', 'dashboard', 'demo', 'docs', 'privacy', 'terms', 'linkly']);

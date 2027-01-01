@@ -88,6 +88,10 @@ async function authenticate(req, res, requiredScope) {
 }
 
 module.exports = async (req, res) => {
+    if (req.query && String(req.query.__r || '') === 'bulk') {
+        return require('../_handlers/v1-bulk')(req, res);
+    }
+
     res.setHeader('Cache-Control', 'no-store');
 
     if (req.method === 'OPTIONS') {

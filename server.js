@@ -48,12 +48,12 @@ const accountRoute = require('./api/account');
 const adminRoute = require('./api/admin');
 const cleanupRoute = require('./api/cleanup');
 const keysRoute = require('./api/keys');
-const profileRoute = require('./api/profile');
-const webhooksRoute = require('./api/webhooks');
-const domainsRoute = require('./api/domains');
-const workspacesRoute = require('./api/workspaces');
+const profileRoute = require('./api/_handlers/profile');
+const webhooksRoute = require('./api/_handlers/webhooks');
+const domainsRoute = require('./api/_handlers/domains');
+const workspacesRoute = require('./api/_handlers/workspaces');
 const v1LinksRoute = require('./api/v1/links');
-const v1LinksBulkRoute = require('./api/v1/links/bulk');
+const v1LinksBulkRoute = require('./api/_handlers/v1-bulk');
 const v1LinkRoute = require('./api/v1/links/[code]');
 const v1LinkStatsRoute = require('./api/v1/links/[code]/stats');
 

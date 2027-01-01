@@ -1,7 +1,7 @@
-const connectToDatabase = require('../../_utils/database');
-const Url = require('../../_models/Url');
-const { checkRateLimit } = require('../../_utils/rateLimit');
-const { authenticateApiKey, hasScope } = require('../../_utils/apiKeys');
+const connectToDatabase = require('../_utils/database');
+const Url = require('../_models/Url');
+const { checkRateLimit } = require('../_utils/rateLimit');
+const { authenticateApiKey, hasScope } = require('../_utils/apiKeys');
 const {
     safeHost,
     buildShortUrl,
@@ -12,8 +12,8 @@ const {
     validateNote,
     generateUniqueShortCode,
     dailyLinkQuota
-} = require('../../_utils/linkUtils');
-const { extractIdempotencyKey, readIdempotency, saveIdempotency } = require('../../_utils/idempotency');
+} = require('../_utils/linkUtils');
+const { extractIdempotencyKey, readIdempotency, saveIdempotency } = require('../_utils/idempotency');
 
 const API_RATE_LIMIT = 60;
 const API_RATE_WINDOW_MS = 60000;

@@ -1,9 +1,9 @@
 const crypto = require('crypto');
 const dns = require('dns').promises;
-const connectToDatabase = require('./_utils/database');
-const Domain = require('./_models/Domain');
-const Url = require('./_models/Url');
-const admin = require('./_utils/firebase');
+const connectToDatabase = require('../_utils/database');
+const Domain = require('../_models/Domain');
+const Url = require('../_models/Url');
+const admin = require('../_utils/firebase');
 
 const HOSTNAME_PATTERN = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 const MAX_DOMAINS = 5;
