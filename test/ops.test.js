@@ -39,6 +39,7 @@ stub('../api/_models/Url', mockUrl);
 stub('../api/_models/Click', makeModel('Click', { create: async () => ({}) }));
 stub('../api/_models/ApiKey', makeModel('ApiKey', {
     findOne: async () => ({ _id: 'k1', userId: 'u1', scopes: ['links:read'], revokedAt: null }),
+    updateOne: async () => ({ modifiedCount: 1 }),
     countDocuments: async () => 0
 }));
 stub('../api/_models/Profile', makeModel('Profile'));
