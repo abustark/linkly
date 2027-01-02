@@ -1,5 +1,7 @@
 # Linkly — Full Site Audit Report
 
+> **Historical snapshot (2026-09-22):** This document records the pre-remediation baseline audit before the fixes shipped in v2.0.x–v2.3.x. Current project status and architecture live in [`../README.md`](../README.md) and [`../PROJECT-INFO.md`](../PROJECT-INFO.md).
+
 **Date:** 2026-09-22 · **Scope:** features, UI, layouts, styles, alignment, accessibility, security, API
 **Method:** full code review · 16/16 unit tests pass · live API/DB tests (local + production) · automated real-browser audit — 24 scenarios, 6 viewports (320→1440 px), light + dark, signed-out + signed-in, ~35 screenshots, programmatic contrast / overflow / tap-target / ARIA checks · follow-up probes for every suspected issue
 
@@ -109,4 +111,4 @@ Every page load logs: *"Loading the stylesheet 'https://accounts.google.com/gsi/
 ## Coverage notes
 - Lighthouse was not collected — `gstatic.com` became unreachable mid-audit (it also blocks the Firebase SDK locally; tests used a vendored copy). Re-run `npx lighthouse` when network allows.
 - The dedicated `/m/dashboard.html` signed-in view was the one state the harness couldn't force (auth stub raced a redirect); its markup mirrors the audited desktop dashboard, and the 320 px card layout of the same CSS was verified via `/dashboard.html`.
-- Audit artifacts (35 screenshots, JSON reports, scripts) live in `%TEMP%\opencode\linkly-audit\` — outside the repo.
+- Audit captures and scripts are kept locally outside the repository.
