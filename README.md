@@ -178,7 +178,6 @@ public/demo-data.js  seeded workspace for the no-sign-in live demo
 public/openapi.json  OpenAPI 3.1 contract
 public/vendor/       self-hosted qrcode.min.js (MIT)
 docs/
-  AUDIT-REPORT.md    historical 2026-09-22 baseline audit snapshot
   screenshots/       README screenshots (light + dark)
 test/                48 unit & integration tests across 6 files
 .github/             GitHub Actions CI workflow & Dependabot config

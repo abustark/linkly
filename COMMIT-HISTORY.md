@@ -7,11 +7,20 @@ This document tracks every commit following the `2.x` versioning schema:
 - **One version number per change batch** — follow-up fixes within the same batch reuse that version number; only a new change batch advances it.
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `2.3.3`** (current head is `2.3.2` — see below)
+> - **`main` → `2.3.4`** (current head is `2.3.3` — see below)
 
 ---
 
 ## Commit History
+
+### 2.3.3 - remove legacy CLAUDE.md and historical audit report
+
+- **Date**: 2027-01-02
+- **Why**: finish tidying repository documentation by removing obsolete instruction and historical audit snapshot files.
+- **Changes**:
+  - Deleted `CLAUDE.md` and `docs/AUDIT-REPORT.md`.
+  - Updated `README.md` structure tree and `PROJECT-INFO.md` docs list / tracked-file count (`92`).
+- **Verification**: CI verification runs on push (no local test/build run).
 
 ### 2.3.2 - organize docs, remove stray reference kits, and mark scope feature-complete
 

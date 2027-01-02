@@ -97,8 +97,7 @@
 - **Documentation layout:**
   - `README.md` — overview, live demo, architecture, API reference, local setup, and structure
   - `PROJECT-INFO.md` — this technical summary
-  - `COMMIT-HISTORY.md` — versioned changelog (`2.0.0` → `2.3.2`)
-  - `docs/AUDIT-REPORT.md` — historical baseline audit (2026-09-22 snapshot)
+  - `COMMIT-HISTORY.md` — versioned changelog (`2.0.0` → `2.3.3`)
   - `docs/screenshots/` — README screenshots (light + dark)
   - `public/api.html` + `public/openapi.json` — public REST API reference & contract
 
@@ -106,7 +105,7 @@
 
 ## 6. Scale metrics
 
-- **94** git-tracked files; **~12,958 lines** across **63** JS/HTML/CSS files (excluding vendored `qrcode.min.js`).
+- **92** git-tracked files; **~12,958 lines** across **63** JS/HTML/CSS files (excluding vendored `qrcode.min.js`).
 - **11** Vercel serverless function files + **5** routed handlers in `api/_handlers/`.
 - **9** Mongoose models (`Url`, `Click`, `ApiKey`, `RateLimit`, `Profile`, `Webhook`, `Domain`, `Workspace`, `IdempotencyKey`).
 - **13** shared backend utilities in `api/_utils/`.
