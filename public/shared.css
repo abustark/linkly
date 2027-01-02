@@ -97,26 +97,25 @@ body {
 *::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 999px; }
 *::-webkit-scrollbar-track { background: transparent; }
 
-/* Directional View Transition theme sweep (gracefully skipped if unsupported or reduced motion) */
+/* Simple slow cross-fade for light/dark theme switching (no directional wipe). */
 ::view-transition-old(root),
 ::view-transition-new(root) {
-    animation-duration: 0.42s;
-    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    animation-duration: 0.55s;
+    animation-timing-function: ease;
     mix-blend-mode: normal;
 }
-@keyframes vt-sweep-in {
-    from { clip-path: polygon(100% 0, 100% 0, 100% 100%, 100% 100%); opacity: 0.85; }
-    to { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); opacity: 1; }
-}
-html[data-theme-dir="to-dark"]::view-transition-new(root) {
-    animation-name: vt-sweep-in;
-}
-@keyframes vt-sweep-light {
-    from { clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); opacity: 0.85; }
-    to { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); opacity: 1; }
-}
-html[data-theme-dir="to-light"]::view-transition-new(root) {
-    animation-name: vt-sweep-light;
+html.theme-fading,
+html.theme-fading body,
+html.theme-fading .panel,
+html.theme-fading .stat,
+html.theme-fading .recent,
+html.theme-fading .topbar-glass,
+html.theme-fading .modal-box,
+html.theme-fading .sheet,
+html.theme-fading .linkly-toast,
+html.theme-fading .input,
+html.theme-fading .btn {
+    transition: background-color 0.55s ease, color 0.55s ease, border-color 0.55s ease, box-shadow 0.55s ease !important;
 }
 
 /* Fixed ambient depth layer (never background-attachment: fixed, which breaks iOS WebKit). */

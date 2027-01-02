@@ -21,19 +21,20 @@
     function setTheme(theme, animate) {
         const current = document.documentElement.getAttribute("data-theme");
         const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        if (animate && current !== theme && !reduceMotion && typeof document.startViewTransition === "function") {
-            document.documentElement.setAttribute("data-theme-dir", theme === "dark" ? "to-dark" : "to-light");
-            try {
-                const vt = document.startViewTransition(function () { applyTheme(theme); });
-                if (vt && vt.finished) {
-                    vt.finished.finally(function () {
-                        document.documentElement.removeAttribute("data-theme-dir");
-                    });
-                }
-                return;
-            } catch (e) {
-                document.documentElement.removeAttribute("data-theme-dir");
+        if (animate && current !== theme && !reduceMotion) {
+            if (typeof document.startViewTransition === "function") {
+                try {
+                    document.startViewTransition(function () { applyTheme(theme); });
+                    return;
+                } catch (e) {}
             }
+            document.documentElement.classList.add("theme-fading");
+            applyTheme(theme);
+            clearTimeout(setTheme._t);
+            setTheme._t = setTimeout(function () {
+                document.documentElement.classList.remove("theme-fading");
+            }, 600);
+            return;
         }
         applyTheme(theme);
     }

@@ -7,11 +7,21 @@ This document tracks every commit following the `2.x` versioning schema:
 - **One version number per agent response / request batch** — not per issue, not per commit: a single owner request (even if it fixes many issues) consumes exactly ONE version number, multiple commits inside one response all take that same number (fold follow-up fixes into it — never burn a second number), and only a genuinely new owner request (a new response turn) advances the number.
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `2.3.0`** (current head is `2.2.10` — see below)
+> - **`main` → `2.3.1`** (current head is `2.3.0` — see below)
 
 ---
 
 ## Commit History
+
+### 2.3.0 - slow fade theme transition and clearer database-unavailable error
+
+- **Date**: 2027-01-02
+- **Why**: replace the diagonal theme wipe with a calm slow cross-fade, and surface a clear `503` message when MongoDB cannot be reached instead of a generic `500`.
+- **Changes**:
+  - `public/shared.css` & `public/shared.js`: replaced directional `clip-path` View Transitions with a simple `0.55s ease` cross-fade (plus `.theme-fading` CSS transition fallback when View Transitions are unavailable, respecting `prefers-reduced-motion`).
+  - `api/shorten.js`: return `503` `"Database is temporarily unavailable. Please try again shortly."` when `connectToDatabase()` fails.
+  - Bumped `public/version.json` to `2.3.0` and `public/sw.js` to `VERSION = '2.3.0'` / `CACHE = 'linkly-v29'`.
+- **Verification**: CI verification runs on push (no local test/build run).
 
 ### 2.2.10 - cohesive glass UI/UX polish, hero refinement, and theme View Transitions
 

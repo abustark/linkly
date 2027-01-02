@@ -216,8 +216,12 @@ module.exports = async (req, res) => {
         });
 
     } catch (error) {
-        if (error.message.includes('Invalid URL')) {
+        if (error && error.message && error.message.includes('Invalid URL')) {
             return res.status(400).json({ error: 'Invalid URL format' });
+        }
+        if (error && error.message === 'Could not connect to database') {
+            console.error('Shorten error:', error);
+            return res.status(503).json({ error: 'Database is temporarily unavailable. Please try again shortly.' });
         }
         console.error('Shorten error:', error);
         res.status(500).json({ error: 'Something went wrong. Please try again.' });
