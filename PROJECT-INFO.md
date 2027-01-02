@@ -48,7 +48,7 @@
 | Frontend | Vanilla HTML5 / CSS3 / JavaScript | ES2022+, **zero frameworks, zero build step** | Single responsive pages |
 | QR codes | qrcodejs | 1.0.0 (self-hosted in `public/vendor/`, MIT) | QR render + PNG download |
 | Fonts | Google Fonts | Inter, Sora, Playfair Display | Body / display / footer accent |
-| PWA | Hand-written service worker + Web App Manifest | versioned cache in `sw.js` (`linkly-v29`) | Installable app, offline shell |
+| PWA | Hand-written service worker + Web App Manifest | versioned cache in `sw.js` (`linkly-v30`) | Installable app, offline shell |
 | SEO | canonical, Open Graph, JSON-LD, robots.txt, sitemap.xml, branded 404 | — | Discoverability |
 | Testing | Node built-in test runner (`node --test`) | **36 tests / 4 files** | `npm test` |
 | Browser QA | Playwright harness (stubbed Firebase v10 ESM modules) | external harness | Desktop + mobile flow verification, dated captures in `artifacts/` (local-only) |

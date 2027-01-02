@@ -261,6 +261,9 @@ module.exports = async (req, res) => {
 
         } catch (error) {
             console.error('Get links error:', error);
+            if (error && error.message === 'Could not connect to database') {
+                return res.status(503).json({ error: 'Database is temporarily unavailable. Please try again shortly.' });
+            }
             res.status(500).json({ error: 'An error occurred while fetching your links.' });
         }
     } else if (req.method === 'POST') {

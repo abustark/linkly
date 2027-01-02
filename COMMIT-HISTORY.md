@@ -7,11 +7,21 @@ This document tracks every commit following the `2.x` versioning schema:
 - **One version number per agent response / request batch** — not per issue, not per commit: a single owner request (even if it fixes many issues) consumes exactly ONE version number, multiple commits inside one response all take that same number (fold follow-up fixes into it — never burn a second number), and only a genuinely new owner request (a new response turn) advances the number.
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `2.3.1`** (current head is `2.3.0` — see below)
+> - **`main` → `2.3.2`** (current head is `2.3.1` — see below)
 
 ---
 
 ## Commit History
+
+### 2.3.1 - remove hero kicker line and return 503 on DB outage in /api/links
+
+- **Date**: 2027-01-02
+- **Why**: simplify the home hero headline and report database outages clearly on `GET /api/links`.
+- **Changes**:
+  - `public/index.html` & `public/home.css`: removed the `Short links · Analytics · REST API` kicker badge above the hero headline.
+  - `api/links.js`: return `503` `"Database is temporarily unavailable. Please try again shortly."` when `connectToDatabase()` fails.
+  - Bumped `public/version.json` to `2.3.1` and `public/sw.js` to `VERSION = '2.3.1'` / `CACHE = 'linkly-v30'`.
+- **Verification**: CI verification runs on push (no local test/build run).
 
 ### 2.3.0 - slow fade theme transition and clearer database-unavailable error
 

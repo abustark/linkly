@@ -52,23 +52,6 @@ main {
     font-weight: 500;
     text-wrap: balance;
 }
-.hero-kicker {
-    display: inline-block;
-    margin-bottom: var(--s3);
-    padding: 4px 12px;
-    border-radius: var(--r-pill);
-    background: rgba(255, 255, 255, 0.50);
-    border: 1px solid var(--line);
-    color: var(--muted);
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 0.6875rem;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-}
-[data-theme="dark"] .hero-kicker {
-    background: rgba(255, 255, 255, 0.05);
-}
 .hero-meta {
     display: flex;
     justify-content: center;
