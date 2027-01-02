@@ -5,7 +5,7 @@
 
     const THEME_TOGGLES = ["themeToggle", "sheetThemeToggle"];
 
-    function setTheme(theme) {
+    function applyTheme(theme) {
         document.documentElement.setAttribute("data-theme", theme);
         THEME_TOGGLES.forEach((id) => {
             const t = document.getElementById(id);
@@ -14,8 +14,28 @@
         const label = document.getElementById("themeLabel");
         if (label) label.textContent = theme === "dark" ? "Dark mode" : "Light mode";
         const meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute("content", theme === "dark" ? "#0a0f1c" : "#f4f7fb");
+        if (meta) meta.setAttribute("content", theme === "dark" ? "#080d18" : "#f4f7fb");
         try { localStorage.setItem(THEME_KEY, theme); } catch (e) {}
+    }
+
+    function setTheme(theme, animate) {
+        const current = document.documentElement.getAttribute("data-theme");
+        const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (animate && current !== theme && !reduceMotion && typeof document.startViewTransition === "function") {
+            document.documentElement.setAttribute("data-theme-dir", theme === "dark" ? "to-dark" : "to-light");
+            try {
+                const vt = document.startViewTransition(function () { applyTheme(theme); });
+                if (vt && vt.finished) {
+                    vt.finished.finally(function () {
+                        document.documentElement.removeAttribute("data-theme-dir");
+                    });
+                }
+                return;
+            } catch (e) {
+                document.documentElement.removeAttribute("data-theme-dir");
+            }
+        }
+        applyTheme(theme);
     }
 
     function initTheme() {
@@ -25,10 +45,10 @@
             theme = (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches)
                 ? "dark" : "light";
         }
-        setTheme(theme);
+        setTheme(theme, false);
         THEME_TOGGLES.forEach((id) => {
             const t = document.getElementById(id);
-            if (t) t.addEventListener("change", () => setTheme(t.checked ? "dark" : "light"));
+            if (t) t.addEventListener("change", () => setTheme(t.checked ? "dark" : "light", true));
         });
     }
 

@@ -1,7 +1,7 @@
 /* Linkly service worker — app-shell caching with non-disruptive updates.
    Bump VERSION and CACHE together to trigger the in-app update toast. */
-const VERSION = '2.2.9';
-const CACHE = 'linkly-v27';
+const VERSION = '2.2.10';
+const CACHE = 'linkly-v28';
 const PRECACHE = [
     '/',
     '/dashboard.html',

@@ -61,12 +61,15 @@ body {
     margin-top: var(--s6);
     padding: var(--s4);
     border: 1px solid var(--line);
-    border-radius: var(--r-md);
-    background: var(--bg);
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.52);
+    -webkit-backdrop-filter: blur(16px) saturate(1.7);
+    backdrop-filter: blur(16px) saturate(1.7);
     font-size: var(--fs-sm);
     color: var(--muted);
     line-height: var(--lh-body);
 }
+[data-theme="dark"] .legal-note { background: rgba(16, 24, 42, 0.48); }
 
 @media (max-width: 760px) {
     .legal { padding: var(--s5) var(--s4) var(--s6); }

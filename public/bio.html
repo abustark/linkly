@@ -50,13 +50,21 @@
         .bio-link {
             display: block;
             padding: 15px 18px;
-            border-radius: var(--r-md);
-            border: 1px solid var(--line);
-            background: var(--card);
+            border-radius: 18px;
+            border: 1px solid rgba(255, 255, 255, 0.72);
+            background: rgba(255, 255, 255, 0.58);
+            -webkit-backdrop-filter: blur(20px) saturate(1.8);
+            backdrop-filter: blur(20px) saturate(1.8);
+            box-shadow: 0 12px 28px -18px rgba(15, 23, 42, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.88);
             color: var(--text);
             font-weight: 600;
             text-decoration: none;
-            transition: border-color 0.15s ease, transform 0.12s ease;
+            transition: border-color 0.15s ease, transform 0.14s ease, color 0.15s ease;
+        }
+        [data-theme="dark"] .bio-link {
+            background: rgba(16, 24, 42, 0.54);
+            border-color: rgba(255, 255, 255, 0.12);
+            box-shadow: 0 14px 34px -18px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.16);
         }
         .bio-link:hover { border-color: var(--brand); color: var(--brand); transform: translateY(-1px); }
         .bio-link-sub { display: block; margin-top: 2px; font-size: var(--fs-xs); font-weight: 500; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -66,6 +74,7 @@
     </style>
 </head>
 <body>
+    <div class="ambient-canvas" aria-hidden="true"></div>
     <main class="bio-card" id="bioRoot">
         <div class="bio-empty">Loading profile…</div>
     </main>

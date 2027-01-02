@@ -7,11 +7,23 @@ This document tracks every commit following the `2.x` versioning schema:
 - **One version number per agent response / request batch** — not per issue, not per commit: a single owner request (even if it fixes many issues) consumes exactly ONE version number, multiple commits inside one response all take that same number (fold follow-up fixes into it — never burn a second number), and only a genuinely new owner request (a new response turn) advances the number.
 
 > ### 📌 Next version — **keep this line current, every commit**
-> - **`main` → `2.2.10`** (current head is `2.2.9` — see below)
+> - **`main` → `2.3.0`** (current head is `2.2.10` — see below)
 
 ---
 
 ## Commit History
+
+### 2.2.10 - cohesive glass UI/UX polish, hero refinement, and theme View Transitions
+
+- **Date**: 2027-01-02
+- **Why**: eliminate remaining opaque nested boxes inside translucent glass panels, unify pill control geometry and typography across all pages, declutter duplicate desktop CTAs on Home, and add fluid View Transition theme switching and modal motion.
+- **Changes**:
+  - `public/shared.css` & `public/shared.js`: added `scroll-padding-top`, thin glass scrollbars, `.mobile-only` helper, `@starting-style` modal entrance transitions, disabled-button states, and directional View Transition theme sweeps (`data-theme-dir="to-dark"|"to-light"`, with reduced-motion fallback).
+  - `public/home.css` & `public/index.html`: added a subtle uppercase hero kicker and 3-item capability strip; promoted `Copy` to primary solid button on the created-link result card; converted nested UTM, paste, clear, copy, recent-link, and optional-input surfaces to cohesive translucent glass pills/cards; scoped `.home-links` to mobile-only since desktop keeps them in the topbar.
+  - `public/dashboard.css` & `public/mobile.css`: refined KPI tile kicker typography and hover lift, converted search/chips/sort/workspace/quota/tag/spark/traffic/modal-check controls to translucent pill/card surfaces, added subtle table header tint and `tabular-nums`, and aligned mobile sort dropdown cleanly with filter chips and actions.
+  - `public/bio.html`, `public/404.html`, `public/api.css`, `public/legal.css`: brought Bio links, 404 card, API tabs/callouts, and legal notes onto matching translucent glass surfaces with the ambient canvas.
+  - Bumped `public/version.json` to `2.2.10` and `public/sw.js` to `VERSION = '2.2.10'` / `CACHE = 'linkly-v28'`.
+- **Verification**: CI verification runs on push (no local test/build run).
 
 ### 2.2.9 - solid single-color buttons and cohesive hero typography
 

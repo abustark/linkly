@@ -53,8 +53,14 @@
 
     <main id="main" tabindex="-1">
         <section class="hero">
+            <span class="hero-kicker">Short links · Analytics · REST API</span>
             <h1>Shorten long links. <span class="grad">Track every click.</span></h1>
             <p class="subtitle">Paste a URL and get a clean short link in one click — with click analytics, QR codes and a documented REST API built in.</p>
+            <div class="hero-meta" aria-hidden="true">
+                <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>Aliases &amp; expiry</span>
+                <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>Live insights</span>
+                <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3z"/><path d="M20 14v7h-3"/></svg>QR &amp; API</span>
+            </div>
         </section>
 
         <section class="panel auth-prompt" id="authPrompt" hidden>
@@ -116,7 +122,7 @@
                 <div class="result-head">✓ Short URL created</div>
                 <a id="shortUrl" href="#" target="_blank" rel="noopener noreferrer"></a>
                 <div class="result-actions">
-                    <button id="copyBtn" class="btn" type="button">Copy</button>
+                    <button id="copyBtn" class="btn btn-primary" type="button">Copy</button>
                     <button id="qrHomeBtn" class="btn" type="button">QR</button>
                     <button id="openBtn" class="btn" type="button">Open</button>
                 </div>
@@ -134,7 +140,7 @@
             <div id="recentList" class="recent-list"></div>
         </section>
 
-        <div class="home-links">
+        <div class="home-links mobile-only">
             <a class="btn btn-primary" href="/dashboard.html?demo=1">Live demo</a>
             <a class="btn" href="/api.html">API docs</a>
         </div>
